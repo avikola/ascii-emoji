@@ -36,3 +36,11 @@ cargo run --release --locked --example pipeline
 - [pipeline](examples/pipeline.rs) renders the four stages of the flame illustration.
 
 For catalog updates, see [the import instructions and artwork license](THIRD_PARTY_LICENSES.md). For performance changes, run `cargo bench --bench pipeline` before and after on the same machine and include the grid size and build environment in the pull request.
+
+## Changelog and releases
+
+Summarize user-visible changes under `## Unreleased` in [the changelog](CHANGELOG.md). Group them under Added, Changed, Deprecated, Removed, Fixed or Security as needed. Skip routine maintenance that has no effect on users.
+
+For a release, choose a [Semantic Versioning](https://semver.org/) version, update Cargo.toml and Cargo.lock, and move the entries under a dated heading such as `## [0.1.0] - YYYY-MM-DD`. Keep an empty Unreleased section above it. Preview the notes from the repository root with `python .github/scripts/release_notes.py v0.1.0` (Python 3.11+).
+
+After merging the release changes, push the matching `vX.Y.Z` tag on the reviewed commit. Once all checks pass, GitHub Actions publishes that section as the GitHub release notes. This workflow does not upload binaries or publish to crates.io.
