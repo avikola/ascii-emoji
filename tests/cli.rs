@@ -22,6 +22,10 @@ fn invalid_input_fails_cleanly() {
     for args in [
         vec!["💀x"],
         vec!["abc"],
+        vec!["🔥", "--density", "extreme"],
+        vec!["🔥", "--density", "medium", "--width", "36"],
+        vec!["🔥", "--symbols", "12"],
+        vec!["🔥", "--symbols", "25", "--shades", "five"],
         vec!["🔥", "--contrast", "NaN"],
         vec!["💀", "--fps", "0"],
         vec!["💀", "--speed", "NaN"],
@@ -112,4 +116,29 @@ fn multi_emoji_export_keeps_joined_characters_and_spacing() {
         assert_eq!(decoder.read_frame(&mut buf).unwrap(), 125);
         assert_eq!(buf.iter().all(|&b| b == 0), i % 20 == 10);
     }
+}
+
+#[test]
+fn grid_and_palette_are_independent() {
+    let frame = |args: &[&str]| {
+        let output = cli().args(["🔥", "--static"]).args(args).output().unwrap();
+        assert!(output.status.success(), "{args:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    for (density, width) in [("sparse", 24), ("low", 30), ("medium", 36), ("high", 44)] {
+        for (symbols, shades) in [
+            ("3", "three"),
+            ("5", "five"),
+            ("11", "full"),
+            ("25", "textured"),
+        ] {
+            let actual = frame(&["--density", density, "--symbols", symbols]);
+            assert_eq!(actual.lines().count(), width / 2);
+            assert_eq!(
+                actual,
+                frame(&["--width", &width.to_string(), "--shades", shades])
+            );
+        }
+    }
+    assert_eq!(frame(&[]), frame(&["--width", "80", "--symbols", "11"]));
 }

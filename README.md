@@ -16,7 +16,7 @@ With a recent stable [Rust toolchain](https://rustup.rs/), run
 ```sh
 cargo install --locked --git https://github.com/avikola/ascii-emoji
 ascii-emoji '🔥'
-ascii-emoji '🔥💀💯😭👀' --mode 2d --shades five
+ascii-emoji '🔥💀💯😭👀' --density medium --symbols 25
 ```
 
 Press **Space** to pause, **← / →** to step through a turn, **↑ / ↓** to change speed, **r** to reset, or **q** to quit. The animation fits the terminal as you resize it.
@@ -33,15 +33,22 @@ Pass up to 64 emoji together or separated by spaces. A flag, skin tone combinati
 | --- | --- | --- |
 | `--mode` | automatic | `3d` by default for one emoji, `2d` for a sequence |
 | `--contrast` | 1 | Adjust foreground contrast before mapping to characters, 0.25–3 |
-| `--shades` | full | `three`, `five`, `full` (11 symbols) or `textured` (25 symbols in five groups) |
+| `--density` | unset | Grid size in cells. `sparse` 24 × 12, `low` 30 × 15, `medium` 36 × 18, `high` 44 × 22 |
+| `--symbols` | 11 | Choose a palette of 3, 5, 11 or 25 symbols |
 | `--spacing` | 0 | Export padding per side in pixels, 0–3. Vertical padding doubles to preserve proportions |
-| `--width` | 80 | Maximum columns, 12–240 |
+| `--width` | 80 | Set a custom column limit of 12–240 instead of using `--density` |
 | `--speed` | 1 | Rotation multiplier, 0.25–4. One turn takes five seconds at 1× |
 | `--depth` | 0.45 | Relief thickness, 0.05–1 |
 | `--fps` | 24 | Frames per second, 4–60 |
 | `--static` | off | Print the front face and exit |
 | `--export` | off | Write a new animated WebP. Existing files are preserved |
 | `--theme` | dark | Export white characters for a dark page or black for a light page |
+
+## Density and symbols
+
+`--density` sets the grid size. Lower it to draw fewer characters. `--symbols` picks the set of characters the renderer can use in those cells. For example, switching from `--density high` to `--density medium` takes the grid from 968 cells to 648 while keeping the same palette. The number of visible characters depends on the silhouette and angle.
+
+Terminals shrink the grid to fit the window. For WebP, display the exports at the same size to compare density. The original `--shades three`, `five`, `full` and `textured` options still select 3, 5, 11 and 25 symbols respectively.
 
 ## One continuous turn
 
@@ -53,10 +60,10 @@ With multiple emoji, each face rotates at constant angular speed from −90° to
 To reproduce the [profile loop](https://github.com/avikola), run the command below. Add `--theme light` and change the output filename for a white background.
 
 ```sh
-ascii-emoji '🔥💀💯😭👀' --mode 2d --width 44 --spacing 1 --shades textured --contrast 1.35 --export loop-dark.webp
+ascii-emoji '🔥💀💯😭👀' --mode 2d --density medium --spacing 1 --symbols 25 --contrast 1.5 --export loop-dark.webp
 ```
 
-All glyphs use one ink color. A dot leaves more background visible than a hash. The `textured` palette groups symbols by the number of lit pixels in the export font. For example, `#`, `N` and `W` each cover 34 pixels in the 8 × 8 bitmap. Terminal fonts may differ.
+All glyphs use one ink color. A dot leaves more background visible than a hash. The 25-symbol palette groups symbols by the number of lit pixels in the export font. For example, `#`, `N` and `W` each cover 34 pixels in the 8 × 8 bitmap. Terminal fonts may differ.
 
 ## From SVG to ASCII
 

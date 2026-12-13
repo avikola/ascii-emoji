@@ -15,6 +15,25 @@ enum Theme {
     Light,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum Density {
+    Sparse,
+    Low,
+    Medium,
+    High,
+}
+
+impl Density {
+    fn columns(self) -> u16 {
+        match self {
+            Self::Sparse => 24,
+            Self::Low => 30,
+            Self::Medium => 36,
+            Self::High => 44,
+        }
+    }
+}
+
 #[derive(Parser)]
 #[command(
     version,
@@ -24,9 +43,12 @@ struct Args {
     /// One or more emoji, together or space-separated
     #[arg(required=true,num_args=1..)]
     emoji: Vec<String>,
-    /// Maximum width in character cells
-    #[arg(short, long, default_value_t=80, value_parser=clap::value_parser!(u16).range(12..=240))]
-    width: u16,
+    /// Grid preset in columns (sparse 24, low 30, medium 36, high 44)
+    #[arg(long, value_enum, conflicts_with = "width")]
+    density: Option<Density>,
+    /// Exact column limit instead of a preset (12–240, default 80)
+    #[arg(short, long, value_parser=clap::value_parser!(u16).range(12..=240))]
+    width: Option<u16>,
     /// Rotation rate multiplier (0.25 to 4, one turn in 5 seconds at 1)
     #[arg(long, default_value_t = 1.)]
     speed: f32,
@@ -45,9 +67,9 @@ struct Args {
     /// Contrast applied before selecting characters (0.25 to 3)
     #[arg(long, default_value_t = 1.)]
     contrast: f32,
-    /// Character density palette
-    #[arg(long, value_enum, default_value = "full")]
-    shades: renderer::Shading,
+    /// Number of distinct printable symbols available to the renderer
+    #[arg(long, visible_alias = "shades", value_enum, default_value = "11")]
+    symbols: renderer::Shading,
     /// Single emoji default to 3d, sequences to 2d
     #[arg(long,value_parser=["2d","3d"])]
     mode: Option<String>,
@@ -82,14 +104,15 @@ fn main() -> Result<()> {
     );
     let style = renderer::Style {
         contrast: a.contrast,
-        shading: a.shades,
+        shading: a.symbols,
         flat: a.mode.as_deref().map_or(symbols.len() > 1, |m| m == "2d"),
     };
     let meshes = symbols
         .into_iter()
         .map(|s| prepare(s, a.depth))
         .collect::<Result<Vec<_>>>()?;
-    let width = usize::from(a.width);
+    let columns = a.density.map(Density::columns).or(a.width).unwrap_or(80);
+    let width = usize::from(columns);
     if let Some(path) = a.export {
         ensure!(
             path.extension()
@@ -119,7 +142,7 @@ fn main() -> Result<()> {
             writeln!(out, "{}", line.trim_end())?;
         }
     } else {
-        terminal::play(&meshes, a.width, a.fps, a.speed, style)?;
+        terminal::play(&meshes, columns, a.fps, a.speed, style)?;
     }
     Ok(())
 }

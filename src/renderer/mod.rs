@@ -9,10 +9,14 @@ const SX: usize = 2;
 const SY: usize = 4;
 #[derive(Clone, Copy, Debug, Default, clap::ValueEnum)]
 pub enum Shading {
-    #[default]
-    Full,
-    Five,
+    #[value(name = "3", alias = "three")]
     Three,
+    #[value(name = "5", alias = "five")]
+    Five,
+    #[default]
+    #[value(name = "11", alias = "full")]
+    Full,
+    #[value(name = "25", alias = "textured")]
     Textured,
 }
 impl Shading {
