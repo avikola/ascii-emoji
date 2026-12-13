@@ -22,6 +22,7 @@ fn invalid_input_fails_cleanly() {
     for args in [
         vec!["💀x"],
         vec!["abc"],
+        vec!["🔥", "--contrast", "NaN"],
         vec!["💀", "--fps", "0"],
         vec!["💀", "--speed", "NaN"],
         vec!["💀", "--depth", "2"],
@@ -64,6 +65,7 @@ fn handoff_is_edge_on_and_wraps_in_both_directions() {
         let style = Style {
             flat,
             shading: Shading::Textured,
+            contrast: 1.35,
         };
         for i in -3_i32..=3 {
             let at = |step: f32| sequence(&meshes, PI * step, 44, 22, style).cells;

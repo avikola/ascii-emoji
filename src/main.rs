@@ -42,6 +42,9 @@ struct Args {
     /// Background of the destination page (export only)
     #[arg(long, value_enum, requires = "export")]
     theme: Option<Theme>,
+    /// Contrast applied before selecting characters (0.25 to 3)
+    #[arg(long, default_value_t = 1.)]
+    contrast: f32,
     /// Character density palette
     #[arg(long, value_enum, default_value = "full")]
     shades: renderer::Shading,
@@ -73,7 +76,12 @@ fn main() -> Result<()> {
         (1..=64).contains(&symbols.len()),
         "enter between 1 and 64 emoji"
     );
+    ensure!(
+        (0.25..=3.).contains(&a.contrast),
+        "contrast must be between 0.25 and 3"
+    );
     let style = renderer::Style {
+        contrast: a.contrast,
         shading: a.shades,
         flat: a.mode.as_deref().map_or(symbols.len() > 1, |m| m == "2d"),
     };

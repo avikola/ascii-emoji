@@ -32,6 +32,7 @@ Pass up to 64 emoji together or separated by spaces. A flag, skin tone combinati
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--mode` | automatic | `3d` by default for one emoji, `2d` for a sequence |
+| `--contrast` | 1 | Adjust foreground contrast before mapping to characters, 0.25–3 |
 | `--shades` | full | `three`, `five`, `full` (11 symbols) or `textured` (25 symbols in five groups) |
 | `--spacing` | 0 | Export padding per side in pixels, 0–3. Vertical padding doubles to preserve proportions |
 | `--width` | 80 | Maximum columns, 12–240 |
@@ -49,10 +50,10 @@ With multiple emoji, each face rotates at constant angular speed from −90° to
 - **2D** projects a flat image without lighting. Text faces forward every time.
 - **3D** adds a rounded relief. During a sequence the relief tapers in the last 30° before each swap and grows back over the following 30°. A single 3D emoji stays solid for a full turn.
 
-For a compact animation, try
+To reproduce the [profile loop](https://github.com/avikola), run the command below. Add `--theme light` and change the output filename for a white background.
 
 ```sh
-ascii-emoji '🔥💀💯😭👀' --mode 2d --width 30 --spacing 1 --shades five --export loop.webp
+ascii-emoji '🔥💀💯😭👀' --mode 2d --width 44 --spacing 1 --shades textured --contrast 1.35 --export loop-dark.webp
 ```
 
 All glyphs use one ink color. A dot leaves more background visible than a hash. The `textured` palette groups symbols by the number of lit pixels in the export font. For example, `#`, `N` and `W` each cover 34 pixels in the 8 × 8 bitmap. Terminal fonts may differ.

@@ -42,10 +42,31 @@ impl Shading {
         ramp[idx.min(ramp.len() - 1)]
     }
 }
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Style {
     pub shading: Shading,
     pub flat: bool,
+    pub contrast: f32,
+}
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            shading: Shading::Full,
+            flat: false,
+            contrast: 1.,
+        }
+    }
+}
+impl Style {
+    fn tone(self, v: f32) -> f32 {
+        // Adjust the foreground before coverage averaging. Leave transparent
+        // samples untouched and retain a faint mark at the darkest extreme.
+        if self.contrast == 1. {
+            v.clamp(0., 1.)
+        } else {
+            ((v - 0.5) * self.contrast + 0.5).clamp(0.08, 1.)
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -162,7 +183,7 @@ fn project(
             Projected {
                 xy: origin + Vec2::new(pos.x, -pos.y) * scale,
                 depth: pos.z,
-                intensity: if style.flat { v.albedo } else { intensity }.clamp(0.0, 1.0),
+                intensity: style.tone(if style.flat { v.albedo } else { intensity }),
             }
         })
         .collect();
@@ -241,6 +262,19 @@ mod tests {
                 .to_vec(),
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         }
+    }
+
+    #[test]
+    fn contrast_separates_tones_before_character_selection() {
+        let style = Style {
+            contrast: 1.35,
+            ..Style::default()
+        };
+        assert!(style.tone(0.25) < 0.25);
+        assert_eq!(style.tone(0.5), 0.5);
+        assert!(style.tone(0.75) > 0.75);
+        assert!(style.tone(0.) > 0.);
+        assert_eq!(style.tone(1.), 1.);
     }
 
     #[test]
