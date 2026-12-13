@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      cargo-compatible:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+        # Minor upgrades of 0.x crates can break compatibility.
+        exclude-patterns: ["glam", "crossterm", "resvg", "font8x8", "image-webp"]
+      cargo-pre-1-patches:
+        patterns: ["glam", "crossterm", "resvg", "font8x8", "image-webp"]
+        update-types: ["patch"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      actions-compatible:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]

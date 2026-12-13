@@ -8,6 +8,7 @@ use std::fs::File;
 const N: usize = 256;
 const W: usize = N * 4;
 fn main() -> anyhow::Result<()> {
+    std::fs::create_dir_all("assets/previews")?;
     let mut canvas = vec![0_u8; W * N * 4];
     let mut put = |x: usize, y: usize, rgba: [u8; 4]| {
         let i = (y * W + x) * 4;

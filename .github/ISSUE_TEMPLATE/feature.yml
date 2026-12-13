@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest a change to ascii-emoji.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe where the current CLI falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: What would a good result look like?
+      description: A sample command, expected output or sketch is welcome.

@@ -2,8 +2,11 @@
 name = "ascii-emoji"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 
-description = "Render a Twemoji glyph as spinning monochrome ASCII in the terminal or a WebP."
+description = "Turn emoji and sequences into spinning 2D or 3D ASCII art in the terminal or animated WebP files."
+keywords = ["ascii-art", "emoji", "terminal", "animation", "webp"]
+categories = ["command-line-utilities", "multimedia::images"]
 license = "MIT AND CC-BY-4.0"
 repository = "https://github.com/avikola/ascii-emoji"
 exclude = ["assets/previews", ".github"]

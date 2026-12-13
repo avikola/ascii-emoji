@@ -1,3 +1,6 @@
+//! Shared implementation for the ascii-emoji CLI, examples, tests and benchmarks.
+//! The CLI is the supported interface. Rust modules may change without notice.
+
 pub mod emoji;
 pub mod geometry;
 pub mod output;

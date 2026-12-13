@@ -18,7 +18,7 @@
 
 ## Quick start
 
-Install from source with [stable Rust and Cargo](https://rustup.rs/).
+Install from source with [Rust 1.88 or newer and Cargo](https://rustup.rs/).
 
 ```sh
 cargo install --locked --git https://github.com/avikola/ascii-emoji
@@ -136,7 +136,7 @@ cargo bench --bench pipeline
 
 The benchmark measures mesh preparation and rendering at 80 × 40 cells, excluding terminal output. See [Contributing](CONTRIBUTING.md) for the checks and commands that regenerate the artwork.
 
-Found a rendering problem? [Open an issue](https://github.com/avikola/ascii-emoji/issues/new) with the exact emoji, command, operating system and terminal.
+Found a rendering problem? [Open an issue](https://github.com/avikola/ascii-emoji/issues/new/choose) with the exact emoji, command, operating system and terminal.
 
 ## Credits
 
