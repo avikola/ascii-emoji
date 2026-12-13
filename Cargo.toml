@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.88"
 
 description = "Turn emoji and sequences into spinning 2D or 3D ASCII art in the terminal or animated WebP files."
-keywords = ["ascii-art", "emoji", "terminal", "animation", "webp"]
+keywords = ["ascii-art", "emoji", "terminal", "animation", "graphics"]
 categories = ["command-line-utilities", "multimedia::images"]
 license = "MIT AND CC-BY-4.0"
 repository = "https://github.com/avikola/ascii-emoji"
