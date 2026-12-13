@@ -60,7 +60,7 @@ With multiple emoji, each face rotates at constant angular speed from −90° to
 To reproduce the [profile loop](https://github.com/avikola), run the command below. Add `--theme light` and change the output filename for a white background.
 
 ```sh
-ascii-emoji '🔥💀💯😭👀' --mode 2d --density medium --spacing 1 --symbols 25 --contrast 1.5 --export loop-dark.webp
+ascii-emoji '🔥💀💯😭👀' --mode 2d --density low --spacing 1 --symbols 25 --contrast 1.5 --export loop-dark.webp
 ```
 
 All glyphs use one ink color. A dot leaves more background visible than a hash. The 25-symbol palette groups symbols by the number of lit pixels in the export font. For example, `#`, `N` and `W` each cover 34 pixels in the 8 × 8 bitmap. Terminal fonts may differ.
