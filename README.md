@@ -1,93 +1,143 @@
-# ascii-emoji
+<h1 align="center">ascii-emoji</h1>
 
-Spin one emoji or cycle through a sequence in your terminal. Export a transparent, looping WebP for a README. The Rust renderer runs offline on the CPU.
+<p align="center">Turn emoji into spinning 2D or 3D ASCII art in your terminal, or export a looping WebP.</p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/previews/profile-dark.webp">
-    <img alt="Fire, skull, hundred points, loudly crying face and eyes taking turns spinning in ASCII" src="assets/previews/profile-light.webp" width="100%">
-  </picture>
+  <a href="https://github.com/avikola/ascii-emoji/actions/workflows/ci.yml"><img src="https://github.com/avikola/ascii-emoji/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build and test status"></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024-444444?logo=rust" alt="Rust 2024 edition"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-444444" alt="Code license MIT"></a>
 </p>
 
-## Try it
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/profile-dark.webp"><img src="assets/previews/profile-light.webp" width="100%" alt="Fire, skull, hundred points, crying face and eyes take turns rotating in monochrome ASCII"></picture>
+</p>
 
-With a recent stable [Rust toolchain](https://rustup.rs/), run
+<p align="center">
+  <a href="#quick-start">Quick start</a> · <a href="#examples">Examples</a> · <a href="#usage">Usage</a> · <a href="#how-it-works">How it works</a> · <a href="#development">Development</a>
+</p>
+
+## Quick start
+
+Install from source with [stable Rust and Cargo](https://rustup.rs/).
 
 ```sh
 cargo install --locked --git https://github.com/avikola/ascii-emoji
+```
+
+```sh
 ascii-emoji '🔥'
-ascii-emoji '🔥💀💯😭👀' --density medium --symbols 25
 ```
 
-Press **Space** to pause, **← / →** to step through a turn, **↑ / ↓** to change speed, **r** to reset, or **q** to quit. The animation fits the terminal as you resize it.
+Press **Space** to pause and **q** to quit. Once installed, the renderer runs offline on the CPU with 4,009 bundled Twemoji designs.
+
+## Examples
+
+| Flat spin | Rounded relief | Continuous sequence |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/flat-dark.webp"><img src="assets/previews/flat-light.webp" width="200" alt="A flat ringed planet turns edge-on and disappears"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/relief-dark.webp"><img src="assets/previews/relief-light.webp" width="200" alt="The same planet stays visible from the side in 3D"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/cycle-dark.webp"><img src="assets/previews/cycle-light.webp" width="200" alt="A crescent moon, star and sun swap places at each half-turn"></picture> |
+| `--mode 2d` | `--mode 3d` | `'🌙⭐☀️'` |
 
 ```sh
-ascii-emoji '👩🏾‍💻' --width 96 --speed 1.5
-ascii-emoji '🪐' --depth 0.25 --static
-ascii-emoji '💀' --export skull.webp --theme dark --fps 24
+ascii-emoji '🪐' --mode 2d --width 32 --fps 20 --speed 1.25
+ascii-emoji '🪐' --mode 3d --width 32 --fps 20 --speed 1.25
+ascii-emoji '🌙⭐☀️' --width 32 --fps 20 --speed 1.25
 ```
 
-Pass up to 64 emoji together or separated by spaces. A flag, skin tone combination or joined sequence counts as one emoji. The binary contains 4,009 designs from Twemoji 17.0.3. Redirecting output to a file or pipe prints one frame without terminal escape codes.
+A single emoji defaults to **3D**. A sequence defaults to **2D** and switches to the next emoji at each half-turn, when the image is edge-on. Use `--mode 3d` on a sequence to make the depth taper away just before each swap.
 
-| Option | Default | Meaning |
+<details>
+<summary><strong>Compare density, symbols and contrast</strong></summary>
+
+Each variation changes one setting from the starting point at the top left. The stills use the first frame of the 3D render.
+
+| Starting point | Fewer cells |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/base-dark.webp"><img src="assets/previews/base-light.webp" width="190" alt="Ghost on a 36 by 18 grid with 11 symbols"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/sparse-dark.webp"><img src="assets/previews/sparse-light.webp" width="190" alt="Ghost on a 24 by 12 grid with larger characters"></picture> |
+| `--density medium` | `--density sparse` |
+| **Fewer symbols** | **Higher contrast** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/symbols-dark.webp"><img src="assets/previews/symbols-light.webp" width="190" alt="Ghost drawn with only dots, plus signs and hashes"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/contrast-dark.webp"><img src="assets/previews/contrast-light.webp" width="190" alt="Ghost with stronger separation between light and dark areas"></picture> |
+| `--symbols 3` | `--contrast 1.6` |
+
+```sh
+ascii-emoji '👻' --density medium --static
+ascii-emoji '👻' --density sparse --static
+ascii-emoji '👻' --density medium --symbols 3 --static
+ascii-emoji '👻' --density medium --contrast 1.6 --static
+```
+
+**Density** sets the number of cells. **Symbols** sets how many different characters can fill them. **Contrast** adjusts brightness before the renderer chooses a character. Terminal fonts vary, so the same symbols can look heavier or lighter.
+
+</details>
+
+## Usage
+
+```text
+ascii-emoji [OPTIONS] <EMOJI>...
+```
+
+Pass 1–64 emoji together or separated by spaces. Flags, skin tone variants and joined emoji such as 👩🏾‍💻 count as one each. In a terminal, the grid shrinks to fit the window. Piping or redirecting the output prints one frame without terminal controls.
+
+### Keyboard controls
+
+| Key | Action |
+| --- | --- |
+| Space | Pause or resume |
+| ← / → | Pause and step 10° backward or forward |
+| ↑ / ↓ | Speed up or slow down |
+| r | Reset orientation and speed |
+| q / Esc / Ctrl+C | Quit |
+
+### Export a WebP
+
+Both versions below have transparent backgrounds. Choose the theme of the page where the animation will appear. Use a new filename for each export.
+
+```sh
+ascii-emoji '🌙⭐☀️' --theme dark --export sky-dark.webp
+ascii-emoji '🌙⭐☀️' --theme light --export sky-light.webp
+```
+
+### Options
+
+| Option | Default | Values and behavior |
 | --- | --- | --- |
-| `--mode` | automatic | `3d` by default for one emoji, `2d` for a sequence |
-| `--contrast` | 1 | Adjust foreground contrast before mapping to characters, 0.25–3 |
-| `--density` | unset | Grid size in cells. `sparse` 24 × 12, `low` 30 × 15, `medium` 36 × 18, `high` 44 × 22 |
-| `--symbols` | 11 | Choose a palette of 3, 5, 11 or 25 symbols |
-| `--spacing` | 0 | Export padding per side in pixels, 0–3. Vertical padding doubles to preserve proportions |
-| `--width` | 80 | Set a custom column limit of 12–240 instead of using `--density` |
-| `--speed` | 1 | Rotation multiplier, 0.25–4. One turn takes five seconds at 1× |
-| `--depth` | 0.45 | Relief thickness, 0.05–1 |
-| `--fps` | 24 | Frames per second, 4–60 |
-| `--static` | off | Print the front face and exit |
-| `--export` | off | Write a new animated WebP. Existing files are preserved |
-| `--theme` | dark | Export white characters for a dark page or black for a light page |
+| `--mode` | auto | `2d` or `3d` |
+| `--density` | unset | `sparse` 24 × 12, `low` 30 × 15, `medium` 36 × 18, `high` 44 × 22 |
+| `-w`, `--width` | 80 | 12–240 columns. Choose this or `--density` |
+| `--symbols` | 11 | 3, 5, 11 or 25 characters. Also accepts `--shades` |
+| `--contrast` | 1 | 0.25–3 |
+| `--depth` | 0.45 | 3D relief depth, 0.05–1 |
+| `--speed` | 1 | 0.25–4×. At 1× a full turn takes 5 seconds |
+| `--fps` | 24 | 4–60 frames per second |
+| `--static` | off | Print the first face and exit. Incompatible with `--export` |
+| `-e`, `--export` | off | Write a looping animation to a new `.webp` file |
+| `--theme` | dark | Export white characters for `dark` or black for `light` |
+| `--spacing` | 0 | Export padding, 0–3 pixels per side. Vertical padding doubles to preserve proportions |
 
-## Density and symbols
+## How it works
 
-`--density` sets the grid size. Lower it to draw fewer characters. `--symbols` picks the set of characters the renderer can use in those cells. For example, switching from `--density high` to `--density medium` takes the grid from 968 cells to 648 while keeping the same palette. The number of visible characters depends on the silhouette and angle.
+![A flame shown as Twemoji artwork, a height map, a triangle mesh and the final ASCII frame](assets/previews/pipeline.webp)
 
-Terminals shrink the grid to fit the window. For WebP, display the exports at the same size to compare density. The original `--shades three`, `five`, `full` and `textured` options still select 3, 5, 11 and 25 symbols respectively.
+1. **Read the shape.** The renderer looks up a Twemoji SVG and samples it on a 96 × 96 grid.
+2. **Build the surface.** Distance from the silhouette controls the rounded edges. Color differences add small changes in height. The back mirrors the front, so lettering reverses halfway through a single spin.
+3. **Draw the visible triangles.** A depth buffer keeps the nearest surface. 3D mode adds diffuse light and highlights. Flat mode removes depth and uses the original tones.
+4. **Choose the characters.** Each cell averages eight samples. A dot leaves more background visible than a hash, so one ink color can produce many shades.
 
-## One continuous turn
+[Read the rendering notes](docs/rendering.md) for the geometry, lighting equations and animation timing.
 
-With multiple emoji, each face rotates at constant angular speed from −90° to +90°. At the edge the next face takes its place. Playback starts halfway through the first face so a paused preview always has a recognizable image. At 1× each emoji takes 2.5 seconds.
+## Development
 
-- **2D** projects a flat image without lighting. Text faces forward every time.
-- **3D** adds a rounded relief. During a sequence the relief tapers in the last 30° before each swap and grows back over the following 30°. A single 3D emoji stays solid for a full turn.
-
-To reproduce the [profile loop](https://github.com/avikola), run the command below. Add `--theme light` and change the output filename for a white background.
-
-```sh
-ascii-emoji '🔥💀💯😭👀' --mode 2d --density low --spacing 1 --symbols 25 --contrast 1.5 --export loop-dark.webp
-```
-
-All glyphs use one ink color. A dot leaves more background visible than a hash. The 25-symbol palette groups symbols by the number of lit pixels in the export font. For example, `#`, `N` and `W` each cover 34 pixels in the 8 × 8 bitmap. Terminal fonts may differ.
-
-## From SVG to ASCII
-
-![Flame as original artwork, relief height, a coarse triangle mesh and final ASCII](assets/previews/pipeline.webp)
-
-1. **Sample the artwork.** Look up the Unicode sequence in the embedded catalog, decompress its SVG and rasterize it onto a 96 × 96 grid.
-2. **Shape the surface.** A two-pass distance transform measures how far each point sits inside the silhouette. Depth grows quickly near the rim and levels off toward the center. A warm grayscale filter helps separate similarly bright colors, such as blue tears on a yellow face.
-3. **Close the mesh.** Clip triangles at the half-opacity contour, mirror the surface, then join both sides at the rim. The back is a reflection, so lettering reads backwards halfway around.
-4. **Shade the frame.** Rotate around the vertical axis, project orthographically and keep the nearest fragment at each sample. Diffuse and specular lighting determine character density. Each terminal cell averages eight samples to account for its tall shape.
-
-The [profile example](examples/profile.rs) builds the strip above. Each turn replaces just one tile in the WebP. The other four stay still, so the animation keeps its timing in a single file.
-
-## Build and measure
+Run the CLI, full test suite and benchmark from the repository root.
 
 ```sh
 cargo run --release --locked -- '👀'
 cargo test --release --locked -- --include-ignored
 cargo bench --bench pipeline
-cargo run --release --example profile
-cargo run --release --example pipeline
 ```
 
-The benchmark measures mesh preparation, then renders 120 frames per emoji at 80 × 40 without terminal I/O. It reports mesh buffer capacity separately from total process memory. On one Windows x64 run the five designs took 0.55–0.67 ms per frame. Run it locally to compare.
+The benchmark measures mesh preparation and rendering at 80 × 40 cells, excluding terminal output. See [Contributing](CONTRIBUTING.md) for the checks and commands that regenerate the artwork.
+
+Found a rendering problem? [Open an issue](https://github.com/avikola/ascii-emoji/issues/new) with the exact emoji, command, operating system and terminal.
 
 ## Credits
 
-[MIT](LICENSE) covers the Rust code. The bundled [Twemoji](https://github.com/jdecked/twemoji) artwork by Twitter and contributors and the adapted ASCII previews are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [artwork credits and catalog instructions](THIRD_PARTY_LICENSES.md).
+The Rust code is [MIT licensed](LICENSE). [Twemoji v17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3/assets/svg) by Twitter and contributors is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The previews adapt that artwork into monochrome ASCII and use the same artwork license. See [full credits and catalog instructions](THIRD_PARTY_LICENSES.md).
