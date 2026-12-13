@@ -1,0 +1,24 @@
+[package]
+name = "ascii-emoji"
+version = "0.1.0"
+edition = "2024"
+
+description = "Render a Twemoji glyph as spinning monochrome ASCII in the terminal or a WebP."
+license = "MIT AND CC-BY-4.0"
+repository = "https://github.com/avikola/ascii-emoji"
+exclude = ["assets/previews", ".github"]
+
+[[bench]]
+name = "pipeline"
+harness = false
+
+[dependencies]
+glam = "0.30"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+resvg = { version = "0.45", default-features = false }
+unicode-segmentation = "1"
+font8x8 = "0.3"
+image-webp = "0.2"
+flate2 = "1"
