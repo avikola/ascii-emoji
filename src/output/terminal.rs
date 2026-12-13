@@ -20,7 +20,13 @@ impl Drop for Screen {
     }
 }
 
-pub fn play(mesh: &Mesh, width: u16, fps: u16, initial_speed: f32) -> io::Result<()> {
+pub fn play(
+    meshes: &[Mesh],
+    width: u16,
+    fps: u16,
+    initial_speed: f32,
+    style: renderer::Style,
+) -> io::Result<()> {
     terminal::enable_raw_mode()?;
     let _screen = Screen;
     let mut out = io::stdout();
@@ -29,13 +35,18 @@ pub fn play(mesh: &Mesh, width: u16, fps: u16, initial_speed: f32) -> io::Result
     let mut last = Instant::now();
     let mut speed = initial_speed;
     let mut angle = 0.0;
+    let period = if meshes.len() == 1 {
+        TAU
+    } else {
+        TAU * 0.5 * meshes.len() as f32
+    };
     let mut paused = false;
     let mut dirty = true;
     let mut size = terminal::size()?;
     loop {
         let now = Instant::now();
         if !paused {
-            angle = (angle + speed * TAU * now.duration_since(last).as_secs_f32() / 5.) % TAU;
+            angle = (angle + speed * TAU * now.duration_since(last).as_secs_f32() / 5.) % period;
         }
         last = now;
         if dirty || !paused {
@@ -48,7 +59,7 @@ pub fn play(mesh: &Mesh, width: u16, fps: u16, initial_speed: f32) -> io::Result
                 queue!(out, Clear(ClearType::All))?;
             }
             if w >= 4 {
-                let frame = renderer::render(mesh, angle, w.into(), h.into());
+                let frame = renderer::sequence(meshes, angle, w.into(), h.into(), style);
                 for (i, line) in frame.lines().enumerate() {
                     queue!(
                         out,

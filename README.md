@@ -1,6 +1,6 @@
 # ascii-emoji
 
-Spin an emoji in your terminal or export a transparent, looping WebP. The Rust renderer turns a single Twemoji SVG into a rounded 3D relief and shades it with ASCII characters. It runs offline on the CPU.
+Spin one emoji or cycle through a sequence in your terminal. Export a transparent, looping WebP for a README. The Rust renderer runs offline on the CPU.
 
 <p align="center">
   <picture>
@@ -16,6 +16,7 @@ With a recent stable [Rust toolchain](https://rustup.rs/), run
 ```sh
 cargo install --locked --git https://github.com/avikola/ascii-emoji
 ascii-emoji '🔥'
+ascii-emoji '🔥💀💯😭👀' --mode 2d --shades five
 ```
 
 Press **Space** to pause, **← / →** to step through a turn, **↑ / ↓** to change speed, **r** to reset, or **q** to quit. The animation fits the terminal as you resize it.
@@ -26,10 +27,13 @@ ascii-emoji '🪐' --depth 0.25 --static
 ascii-emoji '💀' --export skull.webp --theme dark --fps 24
 ```
 
-Pass one emoji, including a flag, skin tone or joined sequence. The binary contains 4,009 designs from Twemoji 17.0.3. Redirecting output to a file or pipe prints one frame without terminal escape codes.
+Pass up to 64 emoji together or separated by spaces. A flag, skin tone combination or joined sequence counts as one emoji. The binary contains 4,009 designs from Twemoji 17.0.3. Redirecting output to a file or pipe prints one frame without terminal escape codes.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
+| `--mode` | automatic | `3d` by default for one emoji, `2d` for a sequence |
+| `--shades` | full | `three`, `five`, `full` (11 symbols) or `textured` (25 symbols in five groups) |
+| `--spacing` | 0 | Export padding per side in pixels, 0–3. Vertical padding doubles to preserve proportions |
 | `--width` | 80 | Maximum columns, 12–240 |
 | `--speed` | 1 | Rotation multiplier, 0.25–4. One turn takes five seconds at 1× |
 | `--depth` | 0.45 | Relief thickness, 0.05–1 |
@@ -37,6 +41,21 @@ Pass one emoji, including a flag, skin tone or joined sequence. The binary conta
 | `--static` | off | Print the front face and exit |
 | `--export` | off | Write a new animated WebP. Existing files are preserved |
 | `--theme` | dark | Export white characters for a dark page or black for a light page |
+
+## One continuous turn
+
+With multiple emoji, each face rotates at constant angular speed from −90° to +90°. At the edge the next face takes its place. Playback starts halfway through the first face so a paused preview always has a recognizable image. At 1× each emoji takes 2.5 seconds.
+
+- **2D** projects a flat image without lighting. Text faces forward every time.
+- **3D** adds a rounded relief. During a sequence the relief tapers in the last 30° before each swap and grows back over the following 30°. A single 3D emoji stays solid for a full turn.
+
+For a compact animation, try
+
+```sh
+ascii-emoji '🔥💀💯😭👀' --mode 2d --width 30 --spacing 1 --shades five --export loop.webp
+```
+
+All glyphs use one ink color. A dot leaves more background visible than a hash. The `textured` palette groups symbols by the number of lit pixels in the export font. For example, `#`, `N` and `W` each cover 34 pixels in the 8 × 8 bitmap. Terminal fonts may differ.
 
 ## From SVG to ASCII
 

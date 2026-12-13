@@ -20,7 +20,7 @@ fn pipes_are_plain_ascii() {
 #[test]
 fn invalid_input_fails_cleanly() {
     for args in [
-        vec!["💀💀"],
+        vec!["💀x"],
         vec!["abc"],
         vec!["💀", "--fps", "0"],
         vec!["💀", "--speed", "NaN"],
@@ -50,4 +50,64 @@ fn export_does_not_overwrite_existing_files() {
     assert!(!run().status.success());
     assert_eq!(before, std::fs::read(&path).unwrap());
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn handoff_is_edge_on_and_wraps_in_both_directions() {
+    use ascii_emoji::{
+        prepare,
+        renderer::{Shading, Style, sequence, styled},
+    };
+    use std::f32::consts::PI;
+    let meshes = ["🔥", "💯", "👀"].map(|s| prepare(s, 0.45).unwrap());
+    for flat in [true, false] {
+        let style = Style {
+            flat,
+            shading: Shading::Textured,
+        };
+        for i in -3_i32..=3 {
+            let at = |step: f32| sequence(&meshes, PI * step, 44, 22, style).cells;
+            let face = styled(&meshes[i.rem_euclid(3) as usize], 0., 44, 22, style);
+            assert_eq!(at(i as f32), face.cells);
+            assert!(at(i as f32 + 0.5).iter().all(|&b| b == b' '));
+            for delta in [0.45, 0.55] {
+                assert!(at(i as f32 + delta).iter().any(|&b| b != b' '));
+            }
+        }
+    }
+}
+
+#[test]
+fn multi_emoji_export_keeps_joined_characters_and_spacing() {
+    use image_webp::WebPDecoder;
+    let path =
+        std::env::temp_dir().join(format!("ascii-emoji-sequence-{}.webp", std::process::id()));
+    let output = cli()
+        .args([
+            "🔥👩🏾‍💻",
+            "🇨🇦",
+            "--width",
+            "24",
+            "--fps",
+            "8",
+            "--spacing",
+            "1",
+            "--shades",
+            "textured",
+            "--export",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let data = std::fs::read(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let mut decoder = WebPDecoder::new(std::io::Cursor::new(data)).unwrap();
+    assert_eq!(decoder.num_frames(), 60);
+    assert_eq!(decoder.dimensions(), (240, 240));
+    let mut buf = vec![0; 240 * 240 * 4];
+    for i in 0..60 {
+        assert_eq!(decoder.read_frame(&mut buf).unwrap(), 125);
+        assert_eq!(buf.iter().all(|&b| b == 0), i % 20 == 10);
+    }
 }

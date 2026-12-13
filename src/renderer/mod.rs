@@ -7,7 +7,46 @@ use glam::{Mat3, Vec2, Vec3};
 // Two columns and four rows of square samples per tall terminal cell.
 const SX: usize = 2;
 const SY: usize = 4;
-const RAMP: &[u8] = b" .-:+x*XH@#M";
+#[derive(Clone, Copy, Debug, Default, clap::ValueEnum)]
+pub enum Shading {
+    #[default]
+    Full,
+    Five,
+    Three,
+    Textured,
+}
+impl Shading {
+    fn glyph(self, density: f32, x: usize, y: usize) -> u8 {
+        if density < 0.5 / 11.0 {
+            return b' ';
+        }
+        let ramp: &[u8] = match self {
+            Self::Full => b".-:+x*XH@#M",
+            Self::Five => b".+xH#",
+            Self::Three => b".+#",
+            Self::Textured => {
+                // Every glyph in a group has exactly the same number of lit
+                // pixels in the export font: 8, 14, 20, 26 and 34 respectively.
+                const GROUPS: [&[u8]; 5] = [b":_\"", b"()+<>", b"%7aejorz", b"FGOVXk", b"#NW"];
+                let group = GROUPS[((density * 5.) as usize).min(4)];
+                // A fixed screen-space pattern avoids temporal noise.
+                let seed =
+                    (x as u32).wrapping_mul(0x9e3779b9) ^ (y as u32).wrapping_mul(0x85ebca6b);
+                return group[((seed ^ (seed >> 16)) as usize) % group.len()];
+            }
+        };
+        let idx = match self {
+            Self::Full => (density * 11.).round() as usize - 1,
+            _ => (density * ramp.len() as f32) as usize,
+        };
+        ramp[idx.min(ramp.len() - 1)]
+    }
+}
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Style {
+    pub shading: Shading,
+    pub flat: bool,
+}
 
 #[derive(Clone, Copy)]
 struct Projected {
@@ -32,6 +71,56 @@ impl Sample {
 /// Render a Y-axis rotation in radians, looking towards the origin from +Z.
 /// Cells are twice as tall as they are wide. Space denotes an empty cell.
 pub fn render(mesh: &Mesh, angle: f32, width: usize, height: usize) -> Frame {
+    styled(mesh, angle, width, height, Style::default())
+}
+pub fn styled(mesh: &Mesh, angle: f32, width: usize, height: usize, style: Style) -> Frame {
+    project(mesh, angle, width, height, style, 1.)
+}
+
+/// A sequence advances by one item per half turn. At phase zero the first
+/// face points at the viewer. The half-open interval avoids a repeated seam.
+pub fn sequence(meshes: &[Mesh], angle: f32, width: usize, height: usize, style: Style) -> Frame {
+    if meshes.is_empty() {
+        return Frame {
+            width,
+            height,
+            cells: vec![b' '; width * height],
+        };
+    }
+    if meshes.len() == 1 {
+        return styled(&meshes[0], angle, width, height, style);
+    }
+    let phase = angle / std::f32::consts::PI;
+    let center = phase.round();
+    let index = (center as isize).rem_euclid(meshes.len() as isize) as usize;
+    let local = (phase - center) * std::f32::consts::PI;
+    let cosine = local.cos().abs();
+    if cosine < 1e-5 {
+        return Frame {
+            width,
+            height,
+            cells: vec![b' '; width * height],
+        };
+    }
+    // Keep full thickness for most of the turn, then smoothly taper the rim.
+    let t = (cosine / 0.5).min(1.);
+    project(
+        &meshes[index],
+        local,
+        width,
+        height,
+        style,
+        t * t * (3. - 2. * t),
+    )
+}
+fn project(
+    mesh: &Mesh,
+    angle: f32,
+    width: usize,
+    height: usize,
+    style: Style,
+    depth: f32,
+) -> Frame {
     let mut frame = Frame {
         width,
         height,
@@ -50,7 +139,7 @@ pub fn render(mesh: &Mesh, angle: f32, width: usize, height: usize) -> Frame {
         .iter()
         .map(|v| {
             let p = v.pos;
-            (p.x * p.x + p.z * p.z).max(p.y * p.y)
+            (p.x * p.x + if style.flat { 0. } else { p.z * p.z }).max(p.y * p.y)
         })
         .fold(0.0_f32, f32::max)
         .sqrt();
@@ -63,8 +152,8 @@ pub fn render(mesh: &Mesh, angle: f32, width: usize, height: usize) -> Frame {
         .vertices
         .iter()
         .map(|v| {
-            let pos = rotation * v.pos;
-            let normal = rotation * v.normal;
+            let pos = rotation * v.pos.with_z(if style.flat { 0. } else { v.pos.z * depth });
+            let normal = rotation * (v.normal * Vec3::new(depth, depth, 1.)).normalize_or_zero();
             // Gouraud interpolation of a diffuse and Blinn-Phong specular term.
             // Ambient light keeps dark silhouettes readable even in shadow.
             let diffuse = normal.dot(light).max(0.0);
@@ -73,7 +162,7 @@ pub fn render(mesh: &Mesh, angle: f32, width: usize, height: usize) -> Frame {
             Projected {
                 xy: origin + Vec2::new(pos.x, -pos.y) * scale,
                 depth: pos.z,
-                intensity: intensity.clamp(0.0, 1.0),
+                intensity: if style.flat { v.albedo } else { intensity }.clamp(0.0, 1.0),
             }
         })
         .collect();
@@ -92,7 +181,7 @@ pub fn render(mesh: &Mesh, angle: f32, width: usize, height: usize) -> Frame {
                 }
             }
             let density = sum / (SX * SY) as f32;
-            *cell = RAMP[(density * (RAMP.len() - 1) as f32).round() as usize];
+            *cell = style.shading.glyph(density, x, y);
         }
     }
     frame
@@ -152,6 +241,24 @@ mod tests {
                 .to_vec(),
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         }
+    }
+
+    #[test]
+    fn textured_uses_five_ink_weights() {
+        use font8x8::{BASIC_FONTS, UnicodeFonts};
+        let mut glyphs = std::collections::BTreeSet::new();
+        for (i, weight) in [8, 14, 20, 26, 34].into_iter().enumerate() {
+            for x in 0..512 {
+                let glyph = Shading::Textured.glyph((i as f32 + 0.5) / 5., x, 1);
+                glyphs.insert(glyph);
+                let bitmap = BASIC_FONTS.get(glyph as char).unwrap();
+                assert_eq!(
+                    bitmap.iter().map(|row| row.count_ones()).sum::<u32>(),
+                    weight
+                );
+            }
+        }
+        assert_eq!(glyphs.len(), 25);
     }
 
     #[test]

@@ -39,7 +39,7 @@ fn main() -> Result<()> {
         let out = BufWriter::new(File::create(format!(
             "assets/previews/profile-{theme}.webp"
         ))?);
-        webp::strip(out, cols, HEIGHT, ink, frames)?;
+        webp::strip(out, cols, HEIGHT, webp::Paint { ink, spacing: 0 }, frames)?;
     }
     Ok(())
 }
