@@ -12,3 +12,4 @@
 ### Fixed
 
 - The profile strip and pipeline examples now create their output directory when it is missing.
+- WebP exports now write to a temporary file in the destination directory before publishing without overwriting existing files, preventing partial outputs when an export fails or is interrupted.
