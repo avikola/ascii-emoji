@@ -243,6 +243,16 @@ fn export_with(
 ) -> Result<()> {
     ensure_destination_absent(path)?;
     let dir = destination_dir(path)?;
+    // tempfile passes both names directly to Win32 during publication. Use
+    // a verbatim parent even when only the longer temporary name needs it.
+    #[cfg(windows)]
+    let dir = dir
+        .canonicalize()
+        .with_context(|| format!("cannot resolve {}", dir.display()))?;
+    #[cfg(windows)]
+    let path = &dir.join(path.file_name().context("missing export filename")?);
+    #[cfg(windows)]
+    let dir = dir.as_path();
     let mut temp = tempfile::Builder::new()
         .prefix(".ascii-emoji-")
         .suffix(".tmp")

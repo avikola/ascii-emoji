@@ -157,6 +157,19 @@ fn export_does_not_clobber_existing_destination_or_leave_temp_files() -> Result<
     Ok(())
 }
 
+#[cfg(windows)]
+#[test]
+fn publish_in_long_windows_directory() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let dir = root.path().join("a".repeat(140)).join("b".repeat(140));
+    fs::create_dir_all(&dir)?;
+    let dest = dir.join("out.webp");
+    export_with(&dest, |out| Ok(out.write_all(b"complete")?))?;
+    assert_eq!(fs::read(&dest)?, b"complete");
+    assert_eq!(list_entries(&dir)?, vec![OsString::from("out.webp")]);
+    Ok(())
+}
+
 #[test]
 fn publish_race_preserves_winner_and_cleans_up_temp_file() -> Result<()> {
     let dir = tempfile::tempdir()?;
