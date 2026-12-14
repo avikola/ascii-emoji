@@ -142,3 +142,48 @@ fn grid_and_palette_are_independent() {
     }
     assert_eq!(frame(&[]), frame(&["--width", "80", "--symbols", "11"]));
 }
+
+#[test]
+fn export_supports_relative_paths_and_leaves_no_temp_files() {
+    use image_webp::WebPDecoder;
+    use std::{ffi::OsString, fs};
+    let root = tempfile::tempdir().unwrap();
+    let nested = root.path().join("nested");
+    fs::create_dir_all(&nested).unwrap();
+
+    let run = |export_arg: &str| {
+        cli()
+            .current_dir(root.path())
+            .args([
+                "🔥", "--width", "20", "--fps", "4", "--speed", "4", "--export", export_arg,
+            ])
+            .output()
+            .unwrap()
+    };
+
+    let entries = |dir: &std::path::Path| {
+        let mut names: Vec<OsString> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        names.sort();
+        names
+    };
+
+    assert!(run("out.webp").status.success());
+    let bare_bytes = fs::read(root.path().join("out.webp")).unwrap();
+    let decoder = WebPDecoder::new(std::io::Cursor::new(&bare_bytes)).unwrap();
+    assert_eq!(decoder.dimensions(), (160, 160));
+    assert!(!run("out.webp").status.success());
+    assert_eq!(fs::read(root.path().join("out.webp")).unwrap(), bare_bytes);
+    assert_eq!(
+        entries(root.path()),
+        vec![OsString::from("nested"), OsString::from("out.webp")]
+    );
+
+    assert!(run("nested/loop.webp").status.success());
+    let nested_bytes = fs::read(nested.join("loop.webp")).unwrap();
+    let decoder = WebPDecoder::new(std::io::Cursor::new(&nested_bytes)).unwrap();
+    assert_eq!(decoder.dimensions(), (160, 160));
+    assert_eq!(entries(&nested), vec![OsString::from("loop.webp")]);
+}

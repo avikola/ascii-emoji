@@ -208,6 +208,83 @@ fn strip_with_limit(
     Ok(())
 }
 
+fn ensure_destination_absent(path: &Path) -> Result<()> {
+    use std::io;
+    match std::fs::symlink_metadata(path) {
+        Ok(_) => Err(io::Error::from(io::ErrorKind::AlreadyExists)),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err),
+    }
+    .with_context(|| format!("cannot create {}", path.display()))
+}
+
+fn destination_dir(path: &Path) -> Result<&Path> {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    let ends_with_dir_marker = matches!(bytes.last(), None | Some(b'/'))
+        || bytes.ends_with(b"/.")
+        || (cfg!(windows) && (bytes.last() == Some(&b'\\') || bytes.ends_with(b"\\.")));
+    if ends_with_dir_marker || path.file_name().is_none() {
+        use std::io;
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "destination must name a file",
+        ))
+        .with_context(|| format!("cannot create {}", path.display()));
+    }
+    Ok(match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    })
+}
+
+fn export_with(
+    path: &Path,
+    write: impl FnOnce(&mut BufWriter<&mut File>) -> Result<()>,
+) -> Result<()> {
+    ensure_destination_absent(path)?;
+    let dir = destination_dir(path)?;
+    // tempfile passes both names directly to Win32 during publication. Use
+    // a verbatim parent even when only the longer temporary name needs it.
+    #[cfg(windows)]
+    let dir = dir
+        .canonicalize()
+        .with_context(|| format!("cannot resolve {}", dir.display()))?;
+    #[cfg(windows)]
+    let path = &dir.join(path.file_name().context("missing export filename")?);
+    #[cfg(windows)]
+    let dir = dir.as_path();
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".ascii-emoji-").suffix(".tmp");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // Match File::create_new and let the kernel apply the caller's umask.
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
+    }
+    let mut temp = builder
+        .tempfile_in(dir)
+        .with_context(|| format!("cannot create temporary file in {}", dir.display()))?;
+    {
+        let mut writer = BufWriter::new(temp.as_file_mut());
+        write(&mut writer)?;
+        writer
+            .flush()
+            .with_context(|| format!("cannot write {}", path.display()))?;
+    }
+    temp.as_file()
+        .sync_all()
+        .with_context(|| format!("cannot sync {}", path.display()))?;
+    // The initial check avoids wasted encoding. Publication itself must also
+    // refuse to replace a destination created while the encoder was running.
+    temp.persist_noclobber(path)
+        .map_err(|err| err.error)
+        .with_context(|| format!("cannot create {}", path.display()))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod export_tests;
+
 pub fn export(
     meshes: &[Mesh],
     path: &Path,
@@ -221,17 +298,9 @@ pub fn export(
         (12..=240).contains(&width) && (4..=60).contains(&fps) && (0.25..=4.).contains(&speed),
         "invalid export dimensions or timing"
     );
-    let file =
-        File::create_new(path).with_context(|| format!("cannot create {}", path.display()))?;
-    animation(
-        BufWriter::new(file),
-        meshes,
-        width,
-        fps,
-        speed,
-        paint,
-        style,
-    )
+    export_with(path, |out| {
+        animation(out, meshes, width, fps, speed, paint, style)
+    })
 }
 
 #[cfg(test)]

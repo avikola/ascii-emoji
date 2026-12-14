@@ -25,3 +25,4 @@ unicode-segmentation = "1"
 font8x8 = "0.3"
 image-webp = "0.2"
 flate2 = "1"
+tempfile = { version = "3", default-features = false }
