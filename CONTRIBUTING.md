@@ -12,10 +12,9 @@ Use stable Rust with rustfmt and Clippy. Run these from the repository root.
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --release --locked -- --include-ignored
-cargo build --release --locked --examples
 ```
 
-The full test run rasterizes all 4,009 bundled designs. For rendering changes, check a solid shape, a shape with holes and a multi-emoji sequence. Include before and after examples in the pull request, using the same settings for both.
+The full test run compiles all three examples and rasterizes all 4,009 bundled designs. For rendering changes, check a solid shape, a shape with holes and a multi-emoji sequence. Include before and after examples in the pull request, using the same settings for both.
 
 ## Check terminal changes
 

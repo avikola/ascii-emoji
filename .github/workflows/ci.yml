@@ -5,6 +5,10 @@ on:
     branches: [main]
     tags: ['v*']
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -37,8 +41,6 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - run: rustup update stable --no-self-update
       - run: cargo +stable test --locked --release -- --include-ignored
-      # Reuse the release build from the tests for the example binaries.
-      - run: cargo +stable build --release --locked --examples
 
   package:
     runs-on: ubuntu-latest
