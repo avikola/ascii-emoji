@@ -18,11 +18,19 @@
 
 ## Quick start
 
-Install from source with [Rust 1.88 or newer and Cargo](https://rustup.rs/).
+With [Rust 1.88 or newer and Cargo](https://rustup.rs/), install the latest source from GitHub.
 
 ```sh
 cargo install --locked --git https://github.com/avikola/ascii-emoji
 ```
+
+Once version 0.1.0 is published on crates.io, you can also install it with Cargo.
+
+```sh
+cargo install --locked ascii-emoji
+```
+
+Try a spinning flame.
 
 ```sh
 ascii-emoji '🔥'

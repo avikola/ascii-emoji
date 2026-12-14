@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-14
+
 ### Added
 
 - Spin one emoji or cycle through a sequence in 2D or 3D.
@@ -11,10 +13,10 @@
 
 ### Changed
 
-- Animated WebP export now enforces the 4 GiB minus 2 bytes RIFF file size limit before writing each encoded frame, returning an actionable error suggesting lower width, spacing or fps.
+- WebP export stops before a frame would exceed the 4 GiB minus 2 bytes file size limit and suggests reducing width, spacing or frame rate.
 
 ### Fixed
 
-- WebP exports now preserve exact loop duration and even rotation across all frame-rate and speed combinations instead of rounding frame counts per half-turn.
+- WebP exports calculate frame timing over the full loop to avoid drift from rounding each half-turn separately.
 - The profile strip and pipeline examples now create their output directory when it is missing.
-- WebP exports now write to a temporary file in the destination directory before publishing without overwriting existing files, preventing partial outputs when an export fails or is interrupted.
+- Failed or interrupted WebP exports no longer leave a partial file at the requested path. Existing files are never overwritten.
