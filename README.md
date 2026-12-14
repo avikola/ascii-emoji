@@ -38,6 +38,18 @@ ascii-emoji '🔥'
 
 Press **Space** to pause and **q** to quit. Once installed, the renderer runs offline on the CPU with 4,009 bundled Twemoji designs.
 
+### Install without Rust
+
+Download the archive for your system from [GitHub Releases](https://github.com/avikola/ascii-emoji/releases). Each release includes a `SHA256SUMS` file for checking the download.
+
+| System | Archive ending |
+|---|---|
+| Windows x64 | `x86_64-pc-windows-msvc.zip` |
+| Linux x64 (glibc) | `x86_64-unknown-linux-gnu.tar.gz` |
+| macOS on Apple Silicon | `aarch64-apple-darwin.tar.gz` |
+
+Extract the archive and open a terminal in the extracted folder. Run `./ascii-emoji '🔥'` on Linux or macOS, or `.\ascii-emoji.exe '🔥'` in PowerShell. To run it from anywhere, move the executable to a directory on your `PATH`.
+
 ## Examples
 
 | Flat spin | Rounded relief | Continuous sequence |
