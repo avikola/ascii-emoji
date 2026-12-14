@@ -11,4 +11,5 @@
 
 ### Fixed
 
+- WebP exports now preserve exact loop duration and even rotation across all frame-rate and speed combinations instead of rounding frame counts per half-turn.
 - The profile strip and pipeline examples now create their output directory when it is missing.

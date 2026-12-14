@@ -5,7 +5,7 @@ use anyhow::{Context, Result, ensure};
 use font8x8::{BASIC_FONTS, UnicodeFonts};
 use image_webp::{ColorType, WebPEncoder};
 use std::{
-    f32::consts::TAU,
+    f64::consts::PI,
     fs::File,
     io::{BufWriter, Seek, SeekFrom, Write},
     path::Path,
@@ -74,17 +74,14 @@ fn animation(
     } else {
         meshes.len() as u32
     };
-    let steps = (2.5 * fps as f32 / speed).round() as u32;
-    let count = steps * turns;
-    let ms = |i: u32| (1000 * i + u32::from(fps) / 2) / u32::from(fps);
+    let duration = 2.5 * f64::from(turns) / f64::from(speed);
+    let count = (duration * f64::from(fps)).round().max(1.0) as u32;
+    let total_ms = duration * 1000.0;
+    let total_angle = PI * f64::from(turns);
+    let ms = |i: u32| (total_ms * f64::from(i) / f64::from(count)).round() as u32;
     let frames = (0..count).map(|i| {
-        let frame = renderer::sequence(
-            meshes,
-            TAU * 0.5 * i as f32 / steps as f32,
-            cols,
-            rows,
-            style,
-        );
+        let progress = f64::from(i) / f64::from(count);
+        let frame = renderer::sequence(meshes, (total_angle * progress) as f32, cols, rows, style);
         (0, frame, ms(i + 1) - ms(i))
     });
     strip(out, cols, rows, paint, frames)
