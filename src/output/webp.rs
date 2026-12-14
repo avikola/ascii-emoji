@@ -253,9 +253,15 @@ fn export_with(
     let path = &dir.join(path.file_name().context("missing export filename")?);
     #[cfg(windows)]
     let dir = dir.as_path();
-    let mut temp = tempfile::Builder::new()
-        .prefix(".ascii-emoji-")
-        .suffix(".tmp")
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".ascii-emoji-").suffix(".tmp");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // Match File::create_new and let the kernel apply the caller's umask.
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
+    }
+    let mut temp = builder
         .tempfile_in(dir)
         .with_context(|| format!("cannot create temporary file in {}", dir.display()))?;
     {

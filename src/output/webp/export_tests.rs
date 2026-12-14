@@ -157,6 +157,22 @@ fn export_does_not_clobber_existing_destination_or_leave_temp_files() -> Result<
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn export_respects_normal_file_creation_permissions() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir()?;
+    let reference = File::create_new(dir.path().join("reference"))?;
+    let dest = dir.path().join("out.webp");
+    export_with(&dest, |out| Ok(out.write_all(b"complete")?))?;
+    assert_eq!(
+        fs::metadata(dest)?.permissions().mode() & 0o777,
+        reference.metadata()?.permissions().mode() & 0o777
+    );
+    Ok(())
+}
+
 #[cfg(windows)]
 #[test]
 fn publish_in_long_windows_directory() -> Result<()> {
