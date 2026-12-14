@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a problem with the terminal, artwork or WebP export.
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, terminal and ascii-emoji version
+      placeholder: Windows 11, Windows Terminal, ascii-emoji 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I reproduce it?
+      description: Paste the command with the original emoji and include any keys you pressed.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Include any error message. A screenshot or exported frame can help with rendering issues.
+    validations:
+      required: true

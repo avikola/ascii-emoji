@@ -9,6 +9,7 @@ const GAP: usize = 6;
 const HEIGHT: usize = WIDTH / 2;
 const STEPS: usize = 60;
 fn main() -> Result<()> {
+    std::fs::create_dir_all("assets/previews")?;
     let tiles = ICONS
         .iter()
         .map(|s| prepare(s, 0.38))
