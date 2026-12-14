@@ -146,25 +146,14 @@ fn grid_and_palette_are_independent() {
 #[test]
 fn export_supports_relative_paths_and_leaves_no_temp_files() {
     use image_webp::WebPDecoder;
-    use std::{ffi::OsString, fs, path::PathBuf};
-
-    struct TempDir(PathBuf);
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
-    let root = TempDir(
-        std::env::temp_dir().join(format!("ascii-emoji-rel-export-{}", std::process::id())),
-    );
-    let _ = fs::remove_dir_all(&root.0);
-    let nested = root.0.join("nested");
+    use std::{ffi::OsString, fs};
+    let root = tempfile::tempdir().unwrap();
+    let nested = root.path().join("nested");
     fs::create_dir_all(&nested).unwrap();
 
     let run = |export_arg: &str| {
         cli()
-            .current_dir(&root.0)
+            .current_dir(root.path())
             .args([
                 "🔥", "--width", "20", "--fps", "4", "--speed", "4", "--export", export_arg,
             ])
@@ -182,13 +171,13 @@ fn export_supports_relative_paths_and_leaves_no_temp_files() {
     };
 
     assert!(run("out.webp").status.success());
-    let bare_bytes = fs::read(root.0.join("out.webp")).unwrap();
+    let bare_bytes = fs::read(root.path().join("out.webp")).unwrap();
     let decoder = WebPDecoder::new(std::io::Cursor::new(&bare_bytes)).unwrap();
     assert_eq!(decoder.dimensions(), (160, 160));
     assert!(!run("out.webp").status.success());
-    assert_eq!(fs::read(root.0.join("out.webp")).unwrap(), bare_bytes);
+    assert_eq!(fs::read(root.path().join("out.webp")).unwrap(), bare_bytes);
     assert_eq!(
-        entries(&root.0),
+        entries(root.path()),
         vec![OsString::from("nested"), OsString::from("out.webp")]
     );
 
