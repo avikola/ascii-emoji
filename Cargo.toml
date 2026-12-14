@@ -16,7 +16,7 @@ name = "pipeline"
 harness = false
 
 [dependencies]
-glam = "0.30"
+glam = "0.34"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 crossterm = "0.29"
