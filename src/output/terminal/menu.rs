@@ -283,6 +283,12 @@ impl Menu {
         Ok(())
     }
 
+    fn dispatch(&mut self, k: KeyEvent) -> bool {
+        self.key(k).unwrap_or_else(|e| {
+            self.message = format!("{e:#}");
+            false
+        })
+    }
     fn key(&mut self, k: KeyEvent) -> Result<bool> {
         use KeyCode::*;
         if k.kind == KeyEventKind::Release {
@@ -382,20 +388,16 @@ fn edit_windows(menu: &mut Menu) -> Result<bool> {
         return Ok(true);
     }
     for c in std::str::from_utf8(&bytes[..n])?.chars() {
-        let code = match c {
-            '\r' | '\n' => KeyCode::Enter,
-            '\x08' | '\x7f' => KeyCode::Backspace,
-            '\x1b' => KeyCode::Esc,
-            '\x03' => return Ok(true),
-            '\x15' => {
-                menu.edit = Some(String::new());
-                continue;
-            }
-            _ => KeyCode::Char(c),
+        let key = match c {
+            '\x03' => KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL),
+            '\x15' => KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
+            '\r' | '\n' => KeyCode::Enter.into(),
+            '\x08' | '\x7f' => KeyCode::Backspace.into(),
+            '\x1b' => KeyCode::Esc.into(),
+            _ => KeyCode::Char(c).into(),
         };
-        if let Err(e) = menu.key(KeyEvent::new(code, KeyModifiers::NONE)) {
-            menu.message = e.to_string();
-            break;
+        if menu.dispatch(key) {
+            return Ok(true);
         }
         if menu.edit.is_none() {
             break;
@@ -454,10 +456,8 @@ pub fn interactive() -> Result<()> {
         }
         match event::read()? {
             Event::Key(k) if k.kind != KeyEventKind::Release => {
-                match menu.key(k) {
-                    Ok(true) => break,
-                    Err(e) => menu.message = format!("{e:#}"),
-                    _ => {}
+                if menu.dispatch(k) {
+                    break;
                 }
                 size = terminal::size()?;
             }

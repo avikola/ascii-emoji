@@ -104,3 +104,16 @@ fn folder_uses_available_filename() -> Result<()> {
     assert!(press(&mut m, Enter).is_err());
     Ok(())
 }
+
+#[test]
+fn clear_dismisses_invalid_input_feedback() -> Result<()> {
+    let mut m = Menu::new()?;
+    press(&mut m, Enter)?;
+    m.input("invalid");
+    assert!(!m.dispatch(Enter.into()));
+    assert!(!m.message.is_empty());
+    assert!(!m.dispatch(KeyEvent::new(Char('u'), KeyModifiers::CONTROL)));
+    assert!(m.message.is_empty());
+    assert_eq!(m.edit.as_deref(), Some(""));
+    Ok(())
+}
