@@ -83,7 +83,7 @@ impl Menu {
                 "Name or path   Enter apply   Esc cancel"
             };
         }
-        if self.fullscreen {
+        if self.page == Page::Fullscreen {
             return "Esc back   Space pause/play   Left/Right step";
         }
         match self.row() {
@@ -120,12 +120,12 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
         }
         return flush(&buf);
     }
-    let side = !m.fullscreen && w >= 64;
-    let banner = if m.fullscreen { 0 } else { 2 };
-    let footer = if m.fullscreen { 1 } else { 3 };
+    let side = m.page != Page::Fullscreen && w >= 64;
+    let banner = if m.page == Page::Fullscreen { 0 } else { 2 };
+    let footer = if m.page == Page::Fullscreen { 1 } else { 3 };
     let available = rows - banner - footer;
     let list = m.rows();
-    let list_height = if m.fullscreen {
+    let list_height = if m.page == Page::Fullscreen {
         0
     } else if side {
         available
@@ -138,7 +138,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
     } else {
         available - list_height
     };
-    let desired = if m.fullscreen {
+    let desired = if m.page == Page::Fullscreen {
         240
     } else {
         WIDTHS[m.density] as u16
@@ -165,8 +165,8 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
         }
     }
     if dirty {
-        if !m.fullscreen {
-            let heading = if m.exporting {
+        if m.page != Page::Fullscreen {
+            let heading = if m.page == Page::Export {
                 "Export WebP"
             } else {
                 "ascii-emoji"
@@ -180,7 +180,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
             };
             let a = m.animation();
             let px = a.cols * (8 + 2 * usize::from(m.spacing));
-            let info = if m.exporting {
+            let info = if m.page == Page::Export {
                 format!("{px} x {px} px")
             } else {
                 format!("{state}   {frame_w} x {frame_h}")
@@ -244,7 +244,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
                     Print(clip(text, limit - 3, true)),
                     Print("_")
                 )?;
-            } else if m.exporting {
+            } else if m.page == Page::Export {
                 let path = std::env::current_dir()
                     .unwrap_or_default()
                     .join(&m.filename);
@@ -266,11 +266,11 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
                 Print(clip(hint, limit, !m.message.is_empty()))
             )?;
         }
-        let keys = if m.fullscreen {
+        let keys = if m.page == Page::Fullscreen {
             m.hint()
         } else if m.edit.is_some() {
             "Esc cancel   Ctrl+U clear"
-        } else if m.exporting {
+        } else if m.page == Page::Export {
             "S save   Esc back   Arrows adjust"
         } else if w >= 75 {
             "Up/Down move   Left/Right adjust   Space pause   F fullscreen   E export"

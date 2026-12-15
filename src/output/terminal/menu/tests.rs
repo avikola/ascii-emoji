@@ -41,9 +41,9 @@ fn settings_and_fullscreen_share_the_preview() -> Result<()> {
     assert_eq!((a.style.contrast, a.speed, a.fps), (2.25, 1.25, 30));
     press(&mut m, Char('f'))?;
     press(&mut m, Left)?;
-    assert!(m.fullscreen && m.paused && m.angle < 0.);
+    assert!(m.page == Page::Fullscreen && m.paused && m.angle < 0.);
     assert!(!press(&mut m, Esc)?);
-    assert!(!m.fullscreen);
+    assert!(m.page != Page::Fullscreen);
     m.reset();
     assert_eq!(m.animation().cols, 36);
     assert!(press(&mut m, Char('q'))?);
@@ -83,6 +83,6 @@ fn canceled_export_is_retryable() -> Result<()> {
     assert!(path.exists());
     assert!(a.save(&m.meshes, &path, |_, _| Ok(())).is_err());
     assert!(!press(&mut m, Esc)?);
-    assert!(!m.exporting);
+    assert!(m.page != Page::Export);
     Ok(())
 }

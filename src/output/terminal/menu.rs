@@ -55,6 +55,13 @@ const MAIN: &[Row] = &[
 ];
 const SAVE: &[Row] = &[File, Ink, Spacing, Save, Back];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Main,
+    Export,
+    Fullscreen,
+}
+
 struct Menu {
     emoji: String,
     meshes: Vec<Mesh>,
@@ -66,8 +73,7 @@ struct Menu {
     fps: usize,
     paused: bool,
     angle: f32,
-    fullscreen: bool,
-    exporting: bool,
+    page: Page,
     selected: usize,
     edit: Option<String>,
     filename: String,
@@ -93,8 +99,7 @@ impl Menu {
             fps: 4,
             paused: false,
             angle: 0.,
-            fullscreen: false,
-            exporting: false,
+            page: Page::Main,
             selected: 0,
             edit: None,
             filename: String::new(),
@@ -112,7 +117,11 @@ impl Menu {
     }
 
     fn rows(&self) -> &'static [Row] {
-        if self.exporting { SAVE } else { MAIN }
+        if self.page == Page::Export {
+            SAVE
+        } else {
+            MAIN
+        }
     }
 
     fn row(&self) -> Row {
@@ -161,7 +170,7 @@ impl Menu {
     }
 
     fn input(&mut self, text: &str) {
-        if !matches!(self.row(), Emoji | File) || self.fullscreen {
+        if !matches!(self.row(), Emoji | File) || self.page == Page::Fullscreen {
             return;
         }
         let buf = self.edit.get_or_insert_with(String::new);
@@ -197,7 +206,7 @@ impl Menu {
     }
 
     fn open_export(&mut self) {
-        self.exporting = true;
+        self.page = Page::Export;
         self.selected = 0;
         self.filename = "ascii-emoji.webp".into();
         for n in 2..=9999 {
@@ -209,7 +218,7 @@ impl Menu {
     }
 
     fn back(&mut self) {
-        self.exporting = false;
+        self.page = Page::Main;
         self.selected = 0;
     }
 
@@ -266,9 +275,9 @@ impl Menu {
             self.paused = !self.paused;
             return Ok(false);
         }
-        if self.fullscreen {
+        if self.page == Page::Fullscreen {
             match k.code {
-                Esc | Enter | Char('f') | Char('q') => self.fullscreen = false,
+                Esc | Enter | Char('f') | Char('q') => self.page = Page::Main,
                 Left | Right => {
                     self.paused = true;
                     self.angle += if k.code == Left { -PI / 18. } else { PI / 18. };
@@ -283,14 +292,14 @@ impl Menu {
             Down | Tab => self.selected = (self.selected + 1) % count,
             Left => self.adjust(-1),
             Right => self.adjust(1),
-            Esc | Char('q') if self.exporting => self.back(),
+            Esc | Char('q') if self.page == Page::Export => self.back(),
             Esc | Char('q') => return Ok(true),
-            Char('f') if !self.exporting => self.fullscreen = true,
-            Char('e') if !self.exporting => self.open_export(),
-            Char('s') if self.exporting => self.save()?,
+            Char('f') if self.page != Page::Export => self.page = Page::Fullscreen,
+            Char('e') if self.page != Page::Export => self.open_export(),
+            Char('s') if self.page == Page::Export => self.save()?,
             Enter => match self.row() {
                 Emoji | File => self.edit = Some(String::new()),
-                Preview => self.fullscreen = true,
+                Preview => self.page = Page::Fullscreen,
                 Export => self.open_export(),
                 Back => self.back(),
                 Save => self.save()?,
