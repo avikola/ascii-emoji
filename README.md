@@ -20,7 +20,7 @@
 
 ### Download and run
 
-Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/releases/tag/v0.1.0). No Rust installation is needed.
+Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/releases/tag/v0.1.0). Each download includes 4,009 Twemoji designs and runs offline without Rust.
 
 | Download | Command to run |
 |---|---|
@@ -28,13 +28,7 @@ Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/r
 | [macOS Apple Silicon (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-aarch64-apple-darwin.tar.gz) | `./ascii-emoji '🔥'` |
 | [Linux x64 with glibc (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) | `./ascii-emoji '🔥'` |
 
-1. Extract the download and open the folder containing the executable.
-2. Open a terminal in that folder. On Windows 11, right-click an empty area and choose **Open in Terminal** with PowerShell.
-3. Paste the command for your system and press **Enter**. Replace 🔥 with any emoji or sequence you like.
-
-Press **Space** to pause and **q** to quit. The renderer runs offline with 4,009 bundled Twemoji designs.
-
-See [GitHub Releases](https://github.com/avikola/ascii-emoji/releases/latest) for the latest downloads and SHA-256 checksums. To use the examples below from any folder, put the executable on your `PATH`.
+Extract the archive and run the command from that folder. [Release checksums](https://github.com/avikola/ascii-emoji/releases/latest)
 
 ### Install with Cargo
 
@@ -47,15 +41,46 @@ ascii-emoji '🔥'
 
 ### Interactive preview (from source)
 
-Run `cargo run --release --locked` in the repository, or launch a build from source without arguments. On Windows, you can also double-click the newly built `ascii-emoji.exe`.
+Run `cargo run --release --locked` or launch the built executable without arguments.
 
-Press **Enter**, type or paste your emoji, then press **Enter** again. Use **↑/↓** to choose a setting and **←/→** to change it. **Space** pauses the preview. Press **F** for fullscreen, then **Esc** to return. **Reset settings** keeps your emoji.
+#### Main menu
 
-**Density** changes the number of visible characters without resizing the shape. **Variation** changes how many different symbols the renderer can use.
+| Key | Action |
+| --- | --- |
+| ↑ / ↓ | Select a row |
+| ← / → | Change the selected setting |
+| Enter | Edit the emoji or activate the selected row |
+| Space | Pause or resume |
+| F | Open fullscreen |
+| E | Open export |
+| Q / Esc | Quit |
 
-Press **E** to export. Pick **WebP** for a transparent loop or **MP4** for one silent cycle on a solid background. **Text** sets the character color. The preview uses the opposite background for contrast.
+#### Fullscreen
 
-On Windows, press **B** to browse for a destination. On any platform, select **File** and press **Enter** to type a filename, path or existing folder. **Esc** discards the edit. Press **S** to write the file. Existing files are preserved. **Esc** cancels an export or goes back. Press **Q** on the main screen to quit.
+| Key | Action |
+| --- | --- |
+| ← / → | Pause and step 10° backward or forward |
+| Space | Pause or resume |
+| Esc / F / Enter / Q | Return to the main menu |
+
+#### Export
+
+| Key | Action |
+| --- | --- |
+| ↑ / ↓ | Select a row |
+| ← / → | Change format or text color |
+| Enter on **File** | Edit the filename or path |
+| B | Open Save As (Windows) |
+| S | Save WebP or MP4 without overwriting existing files |
+| Esc | Cancel a save or return to the main menu |
+
+#### Editing emoji or filenames
+
+| Key | Action |
+| --- | --- |
+| Enter | Apply |
+| Ctrl+U | Clear the field |
+| Esc | Discard changes |
 
 ## Examples
 
@@ -104,7 +129,7 @@ ascii-emoji [OPTIONS] <EMOJI>...
 
 Pass 1–64 emoji together or separated by spaces. Flags, skin tone variants and joined emoji such as 👩🏾‍💻 count as one each. In a terminal, the grid shrinks to fit the window. Piping or redirecting the output prints one frame without terminal controls.
 
-### Keyboard controls
+### CLI playback controls
 
 | Key | Action |
 | --- | --- |
