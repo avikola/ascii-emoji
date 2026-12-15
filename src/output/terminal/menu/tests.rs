@@ -117,3 +117,27 @@ fn clear_dismisses_invalid_input_feedback() -> Result<()> {
     assert_eq!(m.edit.as_deref(), Some(""));
     Ok(())
 }
+
+#[test]
+fn shortcuts_ignore_case_but_filename_preserves_it() -> Result<()> {
+    let mut m = Menu::new()?;
+    press(&mut m, Char('F'))?;
+    assert!(m.page == Page::Fullscreen);
+    press(&mut m, Char('F'))?;
+    press(&mut m, Char('E'))?;
+    assert!(m.page == Page::Export);
+    press(&mut m, Enter)?;
+    for c in "EFSQ".chars() {
+        press(&mut m, Char(c))?;
+    }
+    press(&mut m, Enter)?;
+    assert_eq!(m.filename, "EFSQ.webp");
+    let dir = tempfile::tempdir()?;
+    m.filename = dir.path().join("existing.webp").display().to_string();
+    std::fs::write(&m.filename, b"existing")?;
+    assert!(press(&mut m, Char('S')).is_err());
+    assert_eq!(std::fs::read(&m.filename)?, b"existing");
+    press(&mut m, Esc)?;
+    assert!(press(&mut m, Char('Q'))?);
+    Ok(())
+}

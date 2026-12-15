@@ -313,23 +313,31 @@ impl Menu {
             }
             return Ok(false);
         }
-        if k.code == Char(' ') {
+        let shortcut = match k.code {
+            Char(c) => Char(c.to_ascii_lowercase()),
+            code => code,
+        };
+        if shortcut == Char(' ') {
             self.paused = !self.paused;
             return Ok(false);
         }
         if self.page == Page::Fullscreen {
-            match k.code {
+            match shortcut {
                 Esc | Enter | Char('f') | Char('q') => self.page = Page::Main,
                 Left | Right => {
                     self.paused = true;
-                    self.angle += if k.code == Left { -PI / 18. } else { PI / 18. };
+                    self.angle += if shortcut == Left {
+                        -PI / 18.
+                    } else {
+                        PI / 18.
+                    };
                 }
                 _ => {}
             }
             return Ok(false);
         }
         let count = self.rows().len();
-        match k.code {
+        match shortcut {
             Up | BackTab => self.selected = (self.selected + count - 1) % count,
             Down | Tab => self.selected = (self.selected + 1) % count,
             Left => self.adjust(-1),
