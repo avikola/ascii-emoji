@@ -38,12 +38,19 @@ For catalog updates, see [the import instructions and artwork license](THIRD_PAR
 
 ## Changelog and releases
 
-Summarize user-visible changes under `## Unreleased` in [the changelog](CHANGELOG.md). Group them under Added, Changed, Deprecated, Removed, Fixed or Security as needed. Skip routine maintenance that has no effect on users.
+Use a Conventional Commit title for your PR. The squash commit becomes the changelog entry, so describe the effect on users. Individual commits on your branch can use any format.
 
-For a release, choose a [Semantic Versioning](https://semver.org/) version, update Cargo.toml and Cargo.lock, and move the entries under a dated heading such as `## [0.1.0] - YYYY-MM-DD`. Keep an empty Unreleased section above it. Preview the notes from the repository root with `python .github/scripts/release_notes.py v0.1.0` (Python 3.11+).
+- `fix(webp): preserve frame timing` increments the patch version.
+- `feat(cli): add a speed control` increments the minor version.
+- `feat(cli)!: remove a flag` signals a breaking change. Before 1.0 this increments the minor version. After 1.0 it increments the major version.
+- Use `docs:`, `ci:` or `chore:` for maintenance. These changes alone do not trigger a release.
 
-After merging the release changes, push the matching `vX.Y.Z` tag on the reviewed commit. [The release workflow](.github/workflows/release.yml) runs [the CI checks](.github/workflows/ci.yml) on that commit. Once they pass, the `github-release` job validates the tag and creates a GitHub release with the dated notes, platform archives and checksums. The `cargo-release` job then publishes the same commit to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing).
+To start a release, choose **Actions → Release PR → Run workflow** on `main`. Release Please calculates the version from merged PRs since the last release. It opens a PR with the Cargo files, release manifest, changelog and README downloads if there are releasable changes.
 
-The crates.io publisher must match repository `avikola/ascii-emoji`, workflow filename `release.yml` and GitHub environment `crates-io`. The environment accepts only `v*` tags. No stored crates.io token is needed.
+While that PR is open, merges into `main` refresh it. Review the latest version and notes, and choose **Approve and run workflows** if GitHub requests approval for the bot's changes. All PRs must be current with `main` before merging. Let Release Please refresh the release branch so it can recalculate the version.
 
-If only the registry job fails, check whether the version appeared on crates.io before retrying. If it is absent, correct the failure and re-run failed jobs on the original tag run. Leave the existing GitHub release and tag in place.
+Merge the release PR to publish. [Release](.github/workflows/release.yml) creates a protected tag and draft at the merge commit and runs [CI](.github/workflows/ci.yml) on the tag. The `github-release` job verifies all three uploaded archives and the checksum file before publishing the immutable release. Then `cargo-release` publishes to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing).
+
+Register repository `avikola/ascii-emoji`, workflow `release.yml` and environment `crates-io` on crates.io. The environment accepts only `v*` tags.
+
+For recovery, rerun failed jobs first. If the dispatch failed or the artifacts expired, run `gh workflow run release.yml --ref vX.Y.Z` with the existing release tag. Recovery can replace assets in an unpublished draft. It leaves published downloads intact and skips versions already in the crates.io index.

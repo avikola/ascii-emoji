@@ -1,18 +1,73 @@
 name: Release
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [closed]
 
 concurrency:
-  group: publish-${{ github.ref }}
+  group: publish-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  tag:
+    if: >-
+      github.repository == 'avikola/ascii-emoji' &&
+      github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      startsWith(github.head_ref, 'release-please--branches--main') &&
+      contains(github.event.pull_request.labels.*.name, 'autorelease: pending')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Require the release branch to include the pre-merge main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$MERGE" --jq '.parents[0].sha')
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$parent...$HEAD_SHA" --jq '.behind_by')
+          test "$behind" = 0 || { echo "::error::Stale release PR. Review intervening changes before publishing."; exit 1; }
+      - uses: googleapis/release-please-action@v5.0.3
+        id: release
+        with:
+          target-branch: main
+          skip-github-pull-request: true
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+
+  distribute:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch distribution at the reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          test "$sha" = "$MERGE"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+
   checks:
-    if: github.repository == 'avikola/ascii-emoji' && !github.event.deleted
+    if: github.repository == 'avikola/ascii-emoji' && github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v')
     uses: $/.github/workflows/ci.yml
 
   github-release:
@@ -25,8 +80,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Validate tag and extract release notes
-        run: python3 .github/scripts/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - name: Validate the tag against Cargo and the changelog
+        run: python3 .github/scripts/release_notes.py "$GITHUB_REF_NAME"
       - uses: actions/download-artifact@v8.0.2
         with:
           pattern: binary-*
@@ -41,12 +96,30 @@ jobs:
             test -s "ascii-emoji-$GITHUB_REF_NAME-$target"
           done
           sha256sum "${files[@]}" > SHA256SUMS
-      - name: Publish GitHub release
+      - name: Complete the draft before publishing the immutable release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
-            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          release=$(gh release view "$GITHUB_REF_NAME" --json isDraft,isImmutable,targetCommitish,assets)
+          jq -e --arg sha "$GITHUB_SHA" '.targetCommitish == $sha' <<< "$release"
+          if jq -e '.isDraft' <<< "$release"; then
+            # Replace only unpublished draft assets when recovering a partial upload.
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            release=$(gh release view "$GITHUB_REF_NAME" --json assets)
+            jq -e '.assets | length == 4' <<< "$release"
+            for file in dist/*; do
+              hash=$(sha256sum "$file" | cut -d' ' -f1)
+              jq -e --arg file "${file##*/}" --arg digest "sha256:$hash" \
+                'any(.assets[]; .name == $file and .digest == $digest)' <<< "$release"
+            done
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+            release=$(gh release view "$GITHUB_REF_NAME" --json isImmutable,assets)
+          fi
+          jq -e '.isImmutable and (.assets | length == 4)' <<< "$release"
+          for file in dist/*; do
+            jq -e --arg file "${file##*/}" 'any(.assets[]; .name == $file)' <<< "$release"
+          done
 
   cargo-release:
     needs: github-release
@@ -60,11 +133,22 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: rustup update stable --no-self-update
+      - name: Check for an already published version on recovery
+        id: registry
+        run: |
+          curl --fail --silent --show-error --retry 3 https://index.crates.io/as/ci/ascii-emoji -o "$RUNNER_TEMP/index"
+          jq -ser --arg version "${GITHUB_REF_NAME#v}" '
+            if length == 0 then error("Empty registry response")
+            else "published=\(any(.vers == $version))" end
+          ' "$RUNNER_TEMP/index" >> "$GITHUB_OUTPUT"
+      - if: steps.registry.outputs.published == 'false'
+        run: rustup update stable --no-self-update
       - name: Authenticate with crates.io
+        if: steps.registry.outputs.published == 'false'
         id: auth
         uses: rust-lang/crates-io-auth-action@v1.0.6
       - name: Publish the tagged crate
+        if: steps.registry.outputs.published == 'false'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo +stable publish --locked --registry crates-io

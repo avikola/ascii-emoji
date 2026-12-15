@@ -1,0 +1,59 @@
+name: Release PR
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-pr:
+    if: github.repository == 'avikola/ascii-emoji' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Check for an open release PR before refreshing
+        id: open
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and
+              .head.repo.full_name == "avikola/ascii-emoji" and
+              (.head.ref | startswith("release-please--branches--main")) and
+              any(.labels[]; .name == "autorelease: pending")) | "refresh=true"' >> "$GITHUB_OUTPUT"
+      - uses: googleapis/release-please-action@v5.0.3
+        id: release
+        if: github.event_name == 'workflow_dispatch' || steps.open.outputs.refresh == 'true'
+        with:
+          skip-github-release: true
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+      - uses: actions/checkout@v7.0.1
+        if: steps.release.outputs.pr != ''
+        with:
+          persist-credentials: false
+          ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+      - name: Sync README downloads in the release PR
+        if: steps.release.outputs.pr != ''
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er '.["."] | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' .github/.release-please-manifest.json)
+          # Both the tag and archive name contain the version on each line.
+          sed -Ei "/^### Download and run$/,/^### Install with Cargo$/ {
+            /ascii-emoji\/releases\/(download|tag)\// s/v[0-9]+\.[0-9]+\.[0-9]+/v$version/g
+          }" README.md
+          git diff --quiet -- README.md && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "docs: sync downloads for v$version" -- README.md
+          GH_TOKEN="$PUSH_TOKEN" git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD
