@@ -1,6 +1,6 @@
 use anyhow::{Result, ensure};
 use ascii_emoji::{
-    output::{terminal, webp},
+    output::{export, terminal},
     prepare_sequence,
     renderer::{self, Density},
 };
@@ -90,13 +90,13 @@ fn main() -> Result<()> {
             Theme::Dark => 255,
             Theme::Light => 0,
         };
-        webp::export(
+        export::export(
             &meshes,
             &path,
             width,
             a.fps,
             a.speed,
-            webp::Paint {
+            export::Paint {
                 ink,
                 spacing: a.spacing,
             },

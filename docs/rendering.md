@@ -1,6 +1,6 @@
 # Rendering notes
 
-The [CLI](../src/main.rs) prepares one mesh for each input emoji. The terminal and WebP exporter reuse the same meshes and the same frame renderer. A frame is a grid of printable ASCII bytes, so the output layer never needs the original artwork.
+The [CLI](../src/main.rs) prepares one mesh for each input emoji. The terminal, WebP exporter and MP4 exporter reuse the same meshes and the same frame renderer. A frame is a grid of printable ASCII bytes, so the output layer never needs the original artwork.
 
 ## Sampling the artwork
 
@@ -40,7 +40,7 @@ The renderer adjusts contrast around 0.5, interpolates vertex intensities across
 
 The default palette has 11 marks, from a dot to a capital M. The 25-symbol palette uses five groups with equal ink coverage within each group. The groups cover 8, 14, 20, 26 or 34 pixels in the 8 × 8 export font. A fixed pattern based on cell coordinates picks a character within a group. Holding the pattern steady avoids random flicker between frames.
 
-The [WebP exporter](../src/output/webp.rs) doubles each bitmap row to form an 8 × 16 cell. A spacing value of 1 expands the cell to 10 × 20 without stretching the mark itself.
+The [shared rasterizer](../src/output/export.rs) doubles each bitmap row to form an 8 × 16 cell. A spacing value of 1 expands the cell to 10 × 20 without stretching the mark itself.
 
 ## Timing a sequence
 
@@ -49,3 +49,5 @@ A single emoji makes one full turn in five seconds at normal speed. A sequence u
 In a 3D sequence the renderer eases the depth to zero over the last 30° before a swap. The next face regains its depth over the following 30°. This lets the image disappear at the seam without varying the angular speed.
 
 [Back to the README](../README.md)
+
+[WebP](../src/output/webp.rs) loops with transparency. [MP4](../src/output/video.rs) encodes one silent H.264 cycle with a solid background opposite the text color. Both use the same frame timing.

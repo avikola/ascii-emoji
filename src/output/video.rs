@@ -1,5 +1,5 @@
 //! Encode one silent H.264 cycle. No external programs or platform codecs.
-use super::{Animation, pixels};
+use super::export::{Animation, pixels};
 use crate::Frame;
 use anyhow::{Context, Result, ensure};
 use mp4::{AvcConfig, Mp4Config, Mp4Sample, Mp4Writer, TrackConfig};
@@ -10,7 +10,7 @@ use std::io::{Seek, Write};
 pub(super) fn encode(
     out: impl Write + Seek,
     settings: &Animation,
-    frames: impl Iterator<Item = Result<(usize, Frame, u32)>>,
+    frames: impl Iterator<Item = Result<(Frame, u32)>>,
 ) -> Result<()> {
     let (width, height) = settings.dimensions();
     // Baseline uses one reference, no lookahead or B-frames, and needs
@@ -33,7 +33,7 @@ pub(super) fn encode(
     )?;
     let mut start_time = 0;
     for frame in frames {
-        let (_, frame, duration) = frame?;
+        let (frame, duration) = frame?;
         // Limited-range luma with neutral chroma. MP4 needs an opaque background.
         let white = settings.paint.ink != 0;
         for (y, rgba) in image

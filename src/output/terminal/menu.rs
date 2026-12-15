@@ -2,10 +2,10 @@
 mod view;
 
 use super::{STEP_ANGLE, Screen, advance, interrupt};
-use crate::output::webp::ExportFormat;
+use crate::output::export::ExportFormat;
 use crate::{
     Mesh,
-    output::webp,
+    output::export,
     prepare_sequence,
     renderer::{Shading, Style},
 };
@@ -157,12 +157,12 @@ impl Menu {
         }
     }
 
-    fn animation(&self) -> webp::Animation {
-        webp::Animation {
+    fn animation(&self) -> export::Animation {
+        export::Animation {
             cols: 44,
             fps: self.fps,
             speed: self.speed,
-            paint: webp::Paint {
+            paint: export::Paint {
                 ink: if self.black { 0 } else { 255 },
                 spacing: 0,
             },
@@ -225,7 +225,7 @@ impl Menu {
                 let typed = Path::new(text);
                 let path = if typed.components().count() == 1
                     && typed.file_name().is_some()
-                    && webp::names_file(typed)
+                    && export::names_file(typed)
                 {
                     self.filename.with_file_name(typed)
                 } else {
@@ -233,7 +233,7 @@ impl Menu {
                 };
                 self.filename = if path.is_dir() {
                     self.available_filename(&path)?
-                } else if !webp::names_file(&path) {
+                } else if !export::names_file(&path) {
                     anyhow::bail!("Choose an existing folder")
                 } else if let Some(format) = ExportFormat::from_path(&path) {
                     self.format = format;
