@@ -284,23 +284,8 @@ impl Menu {
 
     fn save(&mut self) -> Result<()> {
         let path = self.export_path()?;
-        let mut last = None;
-        self.animation().save(&self.meshes, &path, |done, total| {
-            let percent = done * 100 / total;
-            if last != Some(percent) {
-                view::progress(percent)?;
-                last = Some(percent);
-            }
-            while event::poll(Duration::ZERO)? {
-                if let Event::Key(k) = event::read()?
-                    && k.kind != KeyEventKind::Release
-                    && (k.code == KeyCode::Esc || interrupt(k))
-                {
-                    anyhow::bail!("Export canceled");
-                }
-            }
-            Ok(())
-        })?;
+        self.animation()
+            .save(&self.meshes, &path, view::export_progress())?;
         self.back();
         self.message = format!("Saved {}", path.display());
         Ok(())

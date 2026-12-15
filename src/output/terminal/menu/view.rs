@@ -334,3 +334,23 @@ pub(super) fn progress(percent: u32) -> io::Result<()> {
     )?;
     flush(&buf)
 }
+
+pub(super) fn export_progress() -> impl FnMut(u32, u32) -> Result<()> {
+    let mut last = None;
+    move |done, total| {
+        let percent = done * 100 / total;
+        if last != Some(percent) {
+            progress(percent)?;
+            last = Some(percent);
+        }
+        while event::poll(Duration::ZERO)? {
+            if let Event::Key(k) = event::read()?
+                && k.kind != KeyEventKind::Release
+                && (k.code == KeyCode::Esc || interrupt(k))
+            {
+                anyhow::bail!("Export canceled");
+            }
+        }
+        Ok(())
+    }
+}
