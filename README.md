@@ -18,37 +18,32 @@
 
 ## Quick start
 
-With [Rust 1.88 or newer and Cargo](https://rustup.rs/), install the latest source from GitHub.
+### Download and run
 
-```sh
-cargo install --locked --git https://github.com/avikola/ascii-emoji
-```
+Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/releases/tag/v0.1.0). No Rust installation is needed.
 
-Once version 0.1.0 is published on crates.io, you can also install it with Cargo.
+| Download | Command to run |
+|---|---|
+| [Windows x64 (ZIP)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-x86_64-pc-windows-msvc.zip) | `.\ascii-emoji.exe '🔥'` |
+| [macOS Apple Silicon (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-aarch64-apple-darwin.tar.gz) | `./ascii-emoji '🔥'` |
+| [Linux x64 with glibc (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) | `./ascii-emoji '🔥'` |
+
+1. Extract the download and open the folder containing the executable.
+2. Open a terminal in that folder. On Windows 11, right-click an empty area and choose **Open in Terminal** with PowerShell.
+3. Paste the command for your system and press **Enter**. Replace 🔥 with any emoji or sequence you like.
+
+Press **Space** to pause and **q** to quit. The renderer runs offline with 4,009 bundled Twemoji designs.
+
+See [GitHub Releases](https://github.com/avikola/ascii-emoji/releases/latest) for the latest downloads and SHA-256 checksums. To use the examples below from any folder, put the executable on your `PATH`.
+
+### Install with Cargo
+
+With [Rust 1.88 or newer](https://rustup.rs/), install the published release from [crates.io](https://crates.io/crates/ascii-emoji).
 
 ```sh
 cargo install --locked ascii-emoji
-```
-
-Try a spinning flame.
-
-```sh
 ascii-emoji '🔥'
 ```
-
-Press **Space** to pause and **q** to quit. Once installed, the renderer runs offline on the CPU with 4,009 bundled Twemoji designs.
-
-### Install without Rust
-
-Download the archive for your system from [GitHub Releases](https://github.com/avikola/ascii-emoji/releases). Each release includes a `SHA256SUMS` file for checking the download.
-
-| System | Archive ending |
-|---|---|
-| Windows x64 | `x86_64-pc-windows-msvc.zip` |
-| Linux x64 (glibc) | `x86_64-unknown-linux-gnu.tar.gz` |
-| macOS on Apple Silicon | `aarch64-apple-darwin.tar.gz` |
-
-Extract the archive and open a terminal in the extracted folder. Run `./ascii-emoji '🔥'` on Linux or macOS, or `.\ascii-emoji.exe '🔥'` in PowerShell. To run it from anywhere, move the executable to a directory on your `PATH`.
 
 ## Examples
 
@@ -145,6 +140,8 @@ ascii-emoji '🌙⭐☀️' --theme light --export sky-light.webp
 [Read the rendering notes](docs/rendering.md) for the geometry, lighting equations and animation timing.
 
 ## Development
+
+To install the latest development version from GitHub, run `cargo install --locked --git https://github.com/avikola/ascii-emoji`.
 
 Run the CLI, full test suite and benchmark from the repository root.
 
