@@ -20,13 +20,15 @@ use std::{
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-const WIDTHS: [usize; 4] = [24, 30, 36, 44];
-const SHADES: [Shading; 4] = [
-    Shading::Three,
-    Shading::Five,
-    Shading::Full,
-    Shading::Textured,
-];
+use crate::renderer::Density as Grid;
+use clap::ValueEnum;
+fn cycle<T: Copy + PartialEq>(options: &[T], current: T, delta: isize) -> T {
+    let index = options
+        .iter()
+        .position(|&v| v == current)
+        .expect("current preset");
+    options[(index as isize + delta).rem_euclid(options.len() as isize) as usize]
+}
 const SPEEDS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.25, 1.5, 2., 4.];
 const RATES: [u16; 7] = [4, 8, 12, 15, 24, 30, 60];
 
@@ -74,11 +76,11 @@ struct Menu {
     emoji: String,
     meshes: Vec<Mesh>,
     flat: bool,
-    density: usize,
-    symbols: usize,
-    contrast: u8,
-    speed: usize,
-    fps: usize,
+    density: Grid,
+    symbols: Shading,
+    contrast_quarters: u8,
+    speed: f32,
+    fps: u16,
     paused: bool,
     angle: f32,
     page: Page,
@@ -100,11 +102,11 @@ impl Menu {
             flat: meshes.len() > 1,
             emoji,
             meshes,
-            density: 2,
-            symbols: 3,
-            contrast: 8,
-            speed: 3,
-            fps: 4,
+            density: Grid::Medium,
+            symbols: Shading::Textured,
+            contrast_quarters: 8,
+            speed: 1.,
+            fps: 24,
             paused: false,
             angle: 0.,
             page: Page::Main,
@@ -139,16 +141,16 @@ impl Menu {
     fn style(&self) -> Style {
         Style {
             flat: self.flat,
-            shading: SHADES[self.symbols],
-            contrast: self.contrast as f32 / 4.,
+            shading: self.symbols,
+            contrast: self.contrast_quarters as f32 / 4.,
         }
     }
 
     fn animation(&self) -> webp::Animation {
         webp::Animation {
-            cols: WIDTHS[self.density],
-            fps: RATES[self.fps],
-            speed: SPEEDS[self.speed],
+            cols: self.density.columns().into(),
+            fps: self.fps,
+            speed: self.speed,
             paint: webp::Paint {
                 ink: if self.black { 0 } else { 255 },
                 spacing: self.spacing,
@@ -161,16 +163,16 @@ impl Menu {
         let step = |i: usize, n: usize| (i as isize + delta).rem_euclid(n as isize) as usize;
         match self.row() {
             Rotation => self.flat = !self.flat,
-            Density => self.density = step(self.density, WIDTHS.len()),
-            Symbols => self.symbols = step(self.symbols, SHADES.len()),
+            Density => self.density = cycle(Grid::value_variants(), self.density, delta),
+            Symbols => self.symbols = cycle(Shading::value_variants(), self.symbols, delta),
             Contrast => {
-                self.contrast = self
-                    .contrast
+                self.contrast_quarters = self
+                    .contrast_quarters
                     .saturating_add_signed(delta as i8)
                     .clamp(1, 12)
             }
-            Speed => self.speed = step(self.speed, SPEEDS.len()),
-            Fps => self.fps = step(self.fps, RATES.len()),
+            Speed => self.speed = cycle(&SPEEDS, self.speed, delta),
+            Fps => self.fps = cycle(&RATES, self.fps, delta),
             Ink => self.black = !self.black,
             Spacing => self.spacing = step(self.spacing.into(), 4) as u8,
             _ => {}
@@ -393,7 +395,7 @@ pub fn interactive() -> Result<()> {
         if moving {
             let period = PI * menu.meshes.len().max(2) as f32;
             menu.angle = (menu.angle
-                + now.duration_since(last).as_secs_f32() * SPEEDS[menu.speed] * 2. * PI / 5.)
+                + now.duration_since(last).as_secs_f32() * menu.speed * 2. * PI / 5.)
                 .rem_euclid(period);
         }
         last = now;
@@ -411,7 +413,7 @@ pub fn interactive() -> Result<()> {
             continue;
         }
         dirty = false;
-        let interval = Duration::from_secs_f32(1. / RATES[menu.fps] as f32);
+        let interval = Duration::from_secs_f32(1. / menu.fps as f32);
         // Some Windows console hosts resize without delivering a resize event.
         let wait = if moving {
             interval.saturating_sub(now.elapsed())

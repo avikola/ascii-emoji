@@ -40,14 +40,18 @@ impl Menu {
         let (name, value) = match row {
             Emoji => ("Emoji", self.emoji.clone()),
             Rotation => ("Rotation", if self.flat { "2D" } else { "3D" }.into()),
-            Density => (
-                "Density",
-                ["Sparse", "Low", "Medium", "High"][self.density].into(),
+            Density => ("Density", format!("{:?}", self.density)),
+            Symbols => (
+                "Symbols",
+                self.symbols
+                    .to_possible_value()
+                    .unwrap()
+                    .get_name()
+                    .to_owned(),
             ),
-            Symbols => ("Symbols", ["3", "5", "11", "25"][self.symbols].into()),
             Contrast => ("Contrast", self.style().contrast.to_string()),
-            Speed => ("Speed", format!("{}x", SPEEDS[self.speed])),
-            Fps => ("FPS", RATES[self.fps].to_string()),
+            Speed => ("Speed", format!("{}x", self.speed)),
+            Fps => ("FPS", self.fps.to_string()),
             File => ("File", self.filename.clone()),
             Ink => ("Ink", if self.black { "Black" } else { "White" }.into()),
             Spacing => ("Spacing", self.spacing.to_string()),
@@ -141,7 +145,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
     let desired = if m.page == Page::Fullscreen {
         240
     } else {
-        WIDTHS[m.density] as u16
+        m.density.columns()
     };
     let frame_w = desired.min(area_w).min(area_h.saturating_mul(2)) & !1;
     let frame_h = frame_w / 2;

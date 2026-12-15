@@ -4,10 +4,29 @@
 use crate::{Frame, Mesh};
 use glam::{Mat3, Vec2, Vec3};
 
+#[derive(Clone, Copy, Debug, PartialEq, clap::ValueEnum)]
+pub enum Density {
+    Sparse,
+    Low,
+    Medium,
+    High,
+}
+
+impl Density {
+    pub fn columns(self) -> u16 {
+        match self {
+            Self::Sparse => 24,
+            Self::Low => 30,
+            Self::Medium => 36,
+            Self::High => 44,
+        }
+    }
+}
+
 // Two columns and four rows of square samples per tall terminal cell.
 const SX: usize = 2;
 const SY: usize = 4;
-#[derive(Clone, Copy, Debug, Default, clap::ValueEnum)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, clap::ValueEnum)]
 pub enum Shading {
     #[value(name = "3", alias = "three")]
     Three,

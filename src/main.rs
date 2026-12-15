@@ -1,7 +1,8 @@
 use anyhow::{Result, ensure};
 use ascii_emoji::{
     output::{terminal, webp},
-    prepare_sequence, renderer,
+    prepare_sequence,
+    renderer::{self, Density},
 };
 use clap::{Parser, ValueEnum};
 use std::{
@@ -13,25 +14,6 @@ use std::{
 enum Theme {
     Dark,
     Light,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum Density {
-    Sparse,
-    Low,
-    Medium,
-    High,
-}
-
-impl Density {
-    fn columns(self) -> u16 {
-        match self {
-            Self::Sparse => 24,
-            Self::Low => 30,
-            Self::Medium => 36,
-            Self::High => 44,
-        }
-    }
 }
 
 #[derive(Parser)]
