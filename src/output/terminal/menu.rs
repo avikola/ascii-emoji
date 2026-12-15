@@ -50,6 +50,14 @@ enum Row {
     Back,
 }
 use Row::*;
+impl Row {
+    fn is_text(self) -> bool {
+        matches!(self, Emoji | File)
+    }
+    fn is_action(self) -> bool {
+        matches!(self, Preview | Export | Reset | Quit | Save | Back)
+    }
+}
 const MAIN: &[Row] = &[
     Emoji, Rotation, Density, Symbols, Contrast, Speed, Fps, Preview, Export, Reset, Quit,
 ];
@@ -170,7 +178,7 @@ impl Menu {
     }
 
     fn input(&mut self, text: &str) {
-        if !matches!(self.row(), Emoji | File) || self.page == Page::Fullscreen {
+        if !self.row().is_text() || self.page == Page::Fullscreen {
             return;
         }
         let buf = self.edit.get_or_insert_with(String::new);
@@ -298,7 +306,7 @@ impl Menu {
             Char('e') if self.page != Page::Export => self.open_export(),
             Char('s') if self.page == Page::Export => self.save()?,
             Enter => match self.row() {
-                Emoji | File => self.edit = Some(String::new()),
+                row if row.is_text() => self.edit = Some(String::new()),
                 Preview => self.page = Page::Fullscreen,
                 Export => self.open_export(),
                 Back => self.back(),

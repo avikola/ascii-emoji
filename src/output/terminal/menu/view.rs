@@ -58,7 +58,7 @@ impl Menu {
             Save => return "Save WebP     S".into(),
             Back => return "Back        Esc".into(),
         };
-        if matches!(row, File | Emoji) {
+        if row.is_text() {
             let tail = row == File;
             let width = if tail { 6 } else { 10 };
             let space = limit.saturating_sub(width);
@@ -219,11 +219,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
                 let active = i == m.selected;
                 let mark = if active { "> " } else { "  " };
                 let label = m.label(row, usize::from(w - x - 2));
-                let extra = if matches!(row, Preview | Export | Reset | Quit | Save | Back) {
-                    gap
-                } else {
-                    0
-                };
+                let extra = if row.is_action() { gap } else { 0 };
                 queue!(buf, MoveTo(x, top + (i - start) as u16 + extra))?;
                 if active {
                     queue!(buf, SetAttribute(Attribute::Reverse))?
