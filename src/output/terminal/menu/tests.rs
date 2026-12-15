@@ -57,7 +57,7 @@ fn canceled_export_is_retryable() -> Result<()> {
     press(&mut m, Enter)?;
     m.input("my spin");
     press(&mut m, Enter)?;
-    assert_eq!(m.filename, "my spin.webp");
+    assert_eq!(m.filename, Path::new("my spin.webp"));
     press(&mut m, Down)?;
     press(&mut m, Right)?;
     press(&mut m, Down)?;
@@ -101,6 +101,10 @@ fn folder_uses_available_filename() -> Result<()> {
         assert_eq!(m.export_path()?, dir.path().join("ascii-emoji-2.webp"));
     }
     press(&mut m, Enter)?;
+    m.input("renamed");
+    press(&mut m, Enter)?;
+    assert_eq!(m.export_path()?, dir.path().join("renamed.webp"));
+    press(&mut m, Enter)?;
     m.input(&format!("{}/missing/", dir.path().display()));
     assert!(press(&mut m, Enter).is_err());
     Ok(())
@@ -132,9 +136,9 @@ fn shortcuts_ignore_case_but_filename_preserves_it() -> Result<()> {
         press(&mut m, Char(c))?;
     }
     press(&mut m, Enter)?;
-    assert_eq!(m.filename, "EFSQ.webp");
+    assert_eq!(m.filename, Path::new("EFSQ.webp"));
     let dir = tempfile::tempdir()?;
-    m.filename = dir.path().join("existing.webp").display().to_string();
+    m.filename = dir.path().join("existing.webp");
     std::fs::write(&m.filename, b"existing")?;
     assert!(press(&mut m, Char('S')).is_err());
     assert_eq!(std::fs::read(&m.filename)?, b"existing");

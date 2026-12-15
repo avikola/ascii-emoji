@@ -96,7 +96,7 @@ struct Menu {
     page: Page,
     selected: usize,
     edit: Option<String>,
-    filename: String,
+    filename: PathBuf,
     black: bool,
     video: bool,
     message: String,
@@ -122,7 +122,7 @@ impl Menu {
             page: Page::Main,
             selected: 0,
             edit: None,
-            filename: String::new(),
+            filename: PathBuf::new(),
             black: false,
             video: false,
             message: String::new(),
@@ -185,10 +185,7 @@ impl Menu {
             Ink => self.black = !self.black,
             Format => {
                 self.video = !self.video;
-                self.filename = Path::new(&self.filename)
-                    .with_extension(self.extension())
-                    .display()
-                    .to_string();
+                self.filename.set_extension(self.extension());
             }
             _ => {}
         }
@@ -221,10 +218,18 @@ impl Menu {
             }
             File => {
                 ensure!(!text.is_empty(), "Enter a filename");
-                let path = Path::new(text);
+                let typed = Path::new(text);
+                let path = if typed.components().count() == 1
+                    && typed.file_name().is_some()
+                    && webp::names_file(typed)
+                {
+                    self.filename.with_file_name(typed)
+                } else {
+                    typed.to_owned()
+                };
                 self.filename = if path.is_dir() {
-                    self.available_filename(path)?
-                } else if !webp::names_file(path) {
+                    self.available_filename(&path)?
+                } else if !webp::names_file(&path) {
                     anyhow::bail!("Choose an existing folder")
                 } else if let Some(ext) = path
                     .extension()
@@ -232,9 +237,12 @@ impl Menu {
                     .filter(|e| e.eq_ignore_ascii_case("mp4") || e.eq_ignore_ascii_case("webp"))
                 {
                     self.video = ext.eq_ignore_ascii_case("mp4");
-                    text.into()
+                    path
                 } else {
-                    format!("{text}.{}", self.extension())
+                    let mut path = path;
+                    path.as_mut_os_string()
+                        .push(format!(".{}", self.extension()));
+                    path
                 };
             }
             _ => anyhow::bail!("Select a text field"),
@@ -247,7 +255,7 @@ impl Menu {
     fn extension(&self) -> &'static str {
         if self.video { "mp4" } else { "webp" }
     }
-    fn available_filename(&self, folder: &Path) -> Result<String> {
+    fn available_filename(&self, folder: &Path) -> Result<PathBuf> {
         for n in 1..=9999 {
             let name = if n == 1 {
                 format!("ascii-emoji.{}", self.extension())
@@ -258,7 +266,7 @@ impl Menu {
             match candidate.symlink_metadata() {
                 Ok(_) => continue,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    return Ok(candidate.to_string_lossy().into_owned());
+                    return Ok(candidate);
                 }
                 Err(e) => return Err(e.into()),
             }
@@ -273,7 +281,7 @@ impl Menu {
         self.selected = 0;
         self.filename = self.available_filename(Path::new("")).unwrap_or_else(|e| {
             self.message = e.to_string();
-            format!("ascii-emoji.{}", self.extension())
+            format!("ascii-emoji.{}", self.extension()).into()
         });
     }
     fn back(&mut self) {

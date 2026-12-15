@@ -47,7 +47,7 @@ impl Menu {
             Fps => ("FPS", self.fps.to_string()),
             File => (
                 "File",
-                Path::new(&self.filename)
+                self.filename
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy()

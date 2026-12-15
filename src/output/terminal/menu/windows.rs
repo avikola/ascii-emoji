@@ -80,6 +80,6 @@ pub(super) fn browse(menu: &mut Menu) -> Result<()> {
             .is_some_and(|e| e.eq_ignore_ascii_case(ext)),
         "Choose a .{ext} file"
     );
-    menu.filename = path;
+    menu.filename = path.into();
     Ok(())
 }
