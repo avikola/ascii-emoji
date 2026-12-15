@@ -41,14 +41,7 @@ impl Menu {
             Emoji => ("Emoji", self.emoji.clone()),
             Rotation => ("Rotation", if self.flat { "2D" } else { "3D" }.into()),
             Density => ("Density", format!("{:?}", self.density)),
-            Symbols => (
-                "Variation",
-                self.symbols
-                    .to_possible_value()
-                    .unwrap()
-                    .get_name()
-                    .to_owned(),
-            ),
+            Symbols => ("Variation", self.symbols.to_string()),
             Contrast => ("Contrast", self.style().contrast.to_string()),
             Speed => ("Speed", format!("{}x", self.speed)),
             Fps => ("FPS", self.fps.to_string()),

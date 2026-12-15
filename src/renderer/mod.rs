@@ -41,6 +41,13 @@ pub enum Shading {
     #[value(name = "25", alias = "textured")]
     Textured,
 }
+impl std::fmt::Display for Shading {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use clap::ValueEnum;
+        let value = self.to_possible_value().ok_or(std::fmt::Error)?;
+        f.write_str(value.get_name())
+    }
+}
 impl Shading {
     fn glyph(self, density: f32, x: usize, y: usize) -> u8 {
         if density < 0.5 / 11.0 {
