@@ -5,13 +5,13 @@ on:
     branches: [main]
 
 concurrency:
-  group: release-preparation
+  group: release-pr
   cancel-in-progress: false
 
 permissions: {}
 
 jobs:
-  release-preparation:
+  release-pr:
     if: github.repository == 'avikola/ascii-emoji' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
