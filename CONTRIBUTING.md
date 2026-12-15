@@ -45,7 +45,7 @@ Use a Conventional Commit title for your PR. The squash commit becomes the chang
 - `feat(cli)!: remove a flag` signals a breaking change. Before 1.0 this increments the minor version. After 1.0 it increments the major version.
 - Use `docs:`, `ci:` or `chore:` for maintenance. These changes alone do not trigger a release.
 
-To start a release, choose **Actions → Release preparation → Run workflow** on `main`. Release Please calculates the version from merged PRs since the last release. It opens a PR with the Cargo files, release manifest, changelog and README downloads if there are releasable changes.
+To start a release, choose **Actions → Release PR → Run workflow** on `main`. Release Please calculates the version from merged PRs since the last release. It opens a PR with the Cargo files, release manifest, changelog and README downloads if there are releasable changes.
 
 While that PR is open, merges into `main` refresh it. Review the latest version and notes, and choose **Approve and run workflows** if GitHub requests approval for the bot's changes. All PRs must be current with `main` before merging. Let Release Please refresh the release branch so it can recalculate the version.
 
