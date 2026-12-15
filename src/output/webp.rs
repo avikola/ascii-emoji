@@ -284,12 +284,15 @@ fn ensure_destination_absent(path: &Path) -> Result<()> {
     .with_context(|| format!("cannot create {}", path.display()))
 }
 
-fn destination_dir(path: &Path) -> Result<&Path> {
+pub(super) fn names_file(path: &Path) -> bool {
     let bytes = path.as_os_str().as_encoded_bytes();
     let ends_with_dir_marker = matches!(bytes.last(), None | Some(b'/'))
         || bytes.ends_with(b"/.")
         || (cfg!(windows) && (bytes.last() == Some(&b'\\') || bytes.ends_with(b"\\.")));
-    if ends_with_dir_marker || path.file_name().is_none() {
+    !ends_with_dir_marker && path.file_name().is_some()
+}
+fn destination_dir(path: &Path) -> Result<&Path> {
+    if !names_file(path) {
         use std::io;
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,

@@ -223,11 +223,7 @@ impl Menu {
             let path = Path::new(text);
             self.filename = if path.is_dir() {
                 self.available_filename(path)?
-            } else if text.ends_with(std::path::is_separator)
-                || path.file_name().is_none()
-                || text.ends_with("/.")
-                || (cfg!(windows) && text.ends_with("\\."))
-            {
+            } else if !webp::names_file(path) {
                 anyhow::bail!("Choose an existing folder")
             } else if let Some(ext) = path
                 .extension()
