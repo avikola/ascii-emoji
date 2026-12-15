@@ -1,6 +1,10 @@
 use super::*;
 use anyhow::Context;
 use crossterm_winapi::{Console, Handle, InputRecord};
+use std::{
+    ffi::OsString,
+    os::windows::ffi::{OsStrExt, OsStringExt},
+};
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 
 // Read key-down records directly so Esc is never buffered by the console line
@@ -41,10 +45,17 @@ pub(super) fn browse(menu: &mut Menu) -> Result<()> {
     let mut buffer = vec![0u16; 32768];
     let path = menu.export_path()?;
     let name = path
-        .to_str()
-        .context("Invalid path")?
-        .encode_utf16()
+        .file_name()
+        .context("Missing filename")?
+        .encode_wide()
         .collect::<Vec<_>>();
+    let folder = path.parent().filter(|dir| dir.is_dir()).map(|dir| {
+        dir.as_os_str()
+            .encode_wide()
+            .map(|u| if u == 47 { 92 } else { u })
+            .chain([0])
+            .collect::<Vec<_>>()
+    });
     ensure!(name.len() < buffer.len(), "Path too long");
     buffer[..name.len()].copy_from_slice(&name);
     let ext = menu.extension();
@@ -55,6 +66,7 @@ pub(super) fn browse(menu: &mut Menu) -> Result<()> {
     let mut dialog = OPENFILENAMEW {
         lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
         lpstrFile: buffer.as_mut_ptr(),
+        lpstrInitialDir: folder.as_ref().map_or(std::ptr::null(), |dir| dir.as_ptr()),
         nMaxFile: buffer.len() as u32,
         lpstrFilter: filter.as_ptr(),
         lpstrDefExt: suffix.as_ptr(),
@@ -73,7 +85,7 @@ pub(super) fn browse(menu: &mut Menu) -> Result<()> {
         .iter()
         .position(|&c| c == 0)
         .context("Invalid path")?;
-    let path = String::from_utf16(&buffer[..end])?;
+    let path = OsString::from_wide(&buffer[..end]);
     ensure!(
         Path::new(&path)
             .extension()
