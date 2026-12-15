@@ -45,6 +45,14 @@ cargo install --locked ascii-emoji
 ascii-emoji '🔥'
 ```
 
+### Interactive preview (from source)
+
+Run `cargo run --release --locked` in the repository, or launch a build from source without arguments. On Windows, you can also double-click the newly built `ascii-emoji.exe`.
+
+Press **Enter**, type or paste your emoji, then press **Enter** again. Use **↑/↓** to choose a setting and **←/→** to change it. **Space** pauses the preview. Press **F** for fullscreen, then **Esc** to return. **Reset settings** keeps your emoji.
+
+Press **E** to export. Choose white ink for a dark background or black ink for a light one. Press **S** to save in the displayed folder, or select **File** and press **Enter** to supply a different name or path. Existing files are preserved. **Esc** cancels an export or goes back. Press **Q** on the main screen to quit.
+
 ## Examples
 
 | Flat spin | Rounded relief | Continuous sequence |

@@ -187,3 +187,11 @@ fn export_supports_relative_paths_and_leaves_no_temp_files() {
     assert_eq!(decoder.dimensions(), (160, 160));
     assert_eq!(entries(&nested), vec![OsString::from("loop.webp")]);
 }
+
+#[test]
+fn bare_command_with_pipes_does_not_open_the_menu() {
+    let output = cli().output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(!output.stderr.contains(&0x1b));
+}

@@ -1,0 +1,430 @@
+//! Interactive mode is entered only for a bare invocation on a terminal.
+mod view;
+
+use super::Screen;
+use crate::{
+    Mesh,
+    output::webp,
+    prepare_sequence,
+    renderer::{Shading, Style},
+};
+use anyhow::{Result, ensure};
+use crossterm::{
+    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
+    terminal,
+};
+use std::{
+    f32::consts::PI,
+    io,
+    time::{Duration, Instant},
+};
+use unicode_segmentation::UnicodeSegmentation;
+
+const WIDTHS: [usize; 4] = [24, 30, 36, 44];
+const SHADES: [Shading; 4] = [
+    Shading::Three,
+    Shading::Five,
+    Shading::Full,
+    Shading::Textured,
+];
+const SPEEDS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.25, 1.5, 2., 4.];
+const RATES: [u16; 7] = [4, 8, 12, 15, 24, 30, 60];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Row {
+    Emoji,
+    Rotation,
+    Density,
+    Symbols,
+    Contrast,
+    Speed,
+    Fps,
+    Preview,
+    Export,
+    Reset,
+    Quit,
+    File,
+    Ink,
+    Spacing,
+    Save,
+    Back,
+}
+use Row::*;
+const MAIN: &[Row] = &[
+    Emoji, Rotation, Density, Symbols, Contrast, Speed, Fps, Preview, Export, Reset, Quit,
+];
+const SAVE: &[Row] = &[File, Ink, Spacing, Save, Back];
+
+struct Menu {
+    emoji: String,
+    meshes: Vec<Mesh>,
+    flat: bool,
+    density: usize,
+    symbols: usize,
+    contrast: u8,
+    speed: usize,
+    fps: usize,
+    paused: bool,
+    angle: f32,
+    fullscreen: bool,
+    exporting: bool,
+    selected: usize,
+    edit: Option<String>,
+    filename: String,
+    black: bool,
+    spacing: u8,
+    message: String,
+}
+
+impl Menu {
+    fn new() -> Result<Self> {
+        Ok(Self::defaults("🔥".into(), prepare_sequence(["🔥"], 0.45)?))
+    }
+
+    fn defaults(emoji: String, meshes: Vec<Mesh>) -> Self {
+        Self {
+            flat: meshes.len() > 1,
+            emoji,
+            meshes,
+            density: 2,
+            symbols: 3,
+            contrast: 8,
+            speed: 3,
+            fps: 4,
+            paused: false,
+            angle: 0.,
+            fullscreen: false,
+            exporting: false,
+            selected: 0,
+            edit: None,
+            filename: String::new(),
+            black: false,
+            spacing: 0,
+            message: String::new(),
+        }
+    }
+
+    fn reset(&mut self) {
+        *self = Self::defaults(
+            std::mem::take(&mut self.emoji),
+            std::mem::take(&mut self.meshes),
+        );
+    }
+
+    fn rows(&self) -> &'static [Row] {
+        if self.exporting { SAVE } else { MAIN }
+    }
+
+    fn row(&self) -> Row {
+        self.rows()[self.selected]
+    }
+
+    fn style(&self) -> Style {
+        Style {
+            flat: self.flat,
+            shading: SHADES[self.symbols],
+            contrast: self.contrast as f32 / 4.,
+        }
+    }
+
+    fn animation(&self) -> webp::Animation {
+        webp::Animation {
+            cols: WIDTHS[self.density],
+            fps: RATES[self.fps],
+            speed: SPEEDS[self.speed],
+            paint: webp::Paint {
+                ink: if self.black { 0 } else { 255 },
+                spacing: self.spacing,
+            },
+            style: self.style(),
+        }
+    }
+
+    fn adjust(&mut self, delta: isize) {
+        let step = |i: usize, n: usize| (i as isize + delta).rem_euclid(n as isize) as usize;
+        match self.row() {
+            Rotation => self.flat = !self.flat,
+            Density => self.density = step(self.density, WIDTHS.len()),
+            Symbols => self.symbols = step(self.symbols, SHADES.len()),
+            Contrast => {
+                self.contrast = self
+                    .contrast
+                    .saturating_add_signed(delta as i8)
+                    .clamp(1, 12)
+            }
+            Speed => self.speed = step(self.speed, SPEEDS.len()),
+            Fps => self.fps = step(self.fps, RATES.len()),
+            Ink => self.black = !self.black,
+            Spacing => self.spacing = step(self.spacing.into(), 4) as u8,
+            _ => {}
+        }
+    }
+
+    fn input(&mut self, text: &str) {
+        if !matches!(self.row(), Emoji | File) || self.fullscreen {
+            return;
+        }
+        let buf = self.edit.get_or_insert_with(String::new);
+        if buf.len() + text.len() > 4096 || text.chars().any(char::is_control) {
+            self.message = "Paste a single line under 4096 bytes".into();
+            return;
+        }
+        buf.push_str(text);
+        self.message.clear();
+    }
+
+    fn apply(&mut self) -> Result<()> {
+        let text = self.edit.as_deref().unwrap_or_default().trim();
+        if self.row() == Emoji {
+            let meshes = prepare_sequence([text], 0.45)?;
+            if (self.meshes.len() == 1) != (meshes.len() == 1) {
+                self.flat = meshes.len() > 1;
+            }
+            self.meshes = meshes;
+            self.emoji = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            self.angle = 0.;
+        } else {
+            ensure!(!text.is_empty(), "Enter a filename");
+            self.filename = if text.to_ascii_lowercase().ends_with(".webp") {
+                text.into()
+            } else {
+                format!("{text}.webp")
+            };
+        }
+        self.edit = None;
+        self.message.clear();
+        Ok(())
+    }
+
+    fn open_export(&mut self) {
+        self.exporting = true;
+        self.selected = 0;
+        self.filename = "ascii-emoji.webp".into();
+        for n in 2..=9999 {
+            if !std::path::Path::new(&self.filename).exists() {
+                break;
+            }
+            self.filename = format!("ascii-emoji-{n}.webp");
+        }
+    }
+
+    fn back(&mut self) {
+        self.exporting = false;
+        self.selected = 0;
+    }
+
+    fn save(&mut self) -> Result<()> {
+        let path = std::env::current_dir()?.join(&self.filename);
+        ensure!(!path.try_exists()?, "File exists. Choose another name.");
+        let mut last = None;
+        self.animation().save(&self.meshes, &path, |done, total| {
+            let percent = done * 100 / total;
+            if last != Some(percent) {
+                view::progress(percent)?;
+                last = Some(percent);
+            }
+            while event::poll(Duration::ZERO)? {
+                if let Event::Key(k) = event::read()?
+                    && k.kind != KeyEventKind::Release
+                    && (k.code == KeyCode::Esc || interrupt(k))
+                {
+                    anyhow::bail!("Export canceled");
+                }
+            }
+            Ok(())
+        })?;
+        self.back();
+        self.message = format!("Saved {}", path.display());
+        Ok(())
+    }
+
+    fn key(&mut self, k: KeyEvent) -> Result<bool> {
+        use KeyCode::*;
+        if k.kind == KeyEventKind::Release {
+            return Ok(false);
+        }
+        if interrupt(k) {
+            return Ok(true);
+        }
+        self.message.clear();
+        if let Some(buf) = &mut self.edit {
+            match k.code {
+                Esc => self.edit = None,
+                Enter => self.apply()?,
+                Backspace => {
+                    if let Some((i, _)) = buf.grapheme_indices(true).next_back() {
+                        buf.truncate(i)
+                    }
+                }
+                Char('u') if k.modifiers.contains(KeyModifiers::CONTROL) => buf.clear(),
+                Char(c) if !c.is_control() => self.input(&c.to_string()),
+                _ => {}
+            }
+            return Ok(false);
+        }
+        if k.code == Char(' ') {
+            self.paused = !self.paused;
+            return Ok(false);
+        }
+        if self.fullscreen {
+            match k.code {
+                Esc | Enter | Char('f') | Char('q') => self.fullscreen = false,
+                Left | Right => {
+                    self.paused = true;
+                    self.angle += if k.code == Left { -PI / 18. } else { PI / 18. };
+                }
+                _ => {}
+            }
+            return Ok(false);
+        }
+        let count = self.rows().len();
+        match k.code {
+            Up | BackTab => self.selected = (self.selected + count - 1) % count,
+            Down | Tab => self.selected = (self.selected + 1) % count,
+            Left => self.adjust(-1),
+            Right => self.adjust(1),
+            Esc | Char('q') if self.exporting => self.back(),
+            Esc | Char('q') => return Ok(true),
+            Char('f') if !self.exporting => self.fullscreen = true,
+            Char('e') if !self.exporting => self.open_export(),
+            Char('s') if self.exporting => self.save()?,
+            Enter => match self.row() {
+                Emoji | File => self.edit = Some(String::new()),
+                Preview => self.fullscreen = true,
+                Export => self.open_export(),
+                Back => self.back(),
+                Save => self.save()?,
+                Reset => {
+                    self.reset();
+                    self.message = "Settings reset".into()
+                }
+                Quit => return Ok(true),
+                _ => self.adjust(1),
+            },
+            Char(c)
+                if self.row() == Emoji
+                    && (!c.is_ascii() || c.is_ascii_digit() || matches!(c, '#' | '*')) =>
+            {
+                self.input(&c.to_string())
+            }
+            _ => {}
+        }
+        Ok(false)
+    }
+}
+
+fn interrupt(k: KeyEvent) -> bool {
+    k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL)
+}
+
+#[cfg(unix)]
+struct PasteGuard;
+#[cfg(unix)]
+impl Drop for PasteGuard {
+    fn drop(&mut self) {
+        let _ = crossterm::execute!(io::stdout(), event::DisableBracketedPaste);
+    }
+}
+
+// ReadConsoleInput can split surrogate pairs into alternating key-down and
+// key-up records on Windows. Rust's stdin uses ReadConsoleW and returns UTF-8.
+#[cfg(windows)]
+fn edit_windows(menu: &mut Menu) -> Result<bool> {
+    use std::io::Read;
+    let mut bytes = [0; 4096];
+    let n = io::stdin().read(&mut bytes)?;
+    if n == 0 {
+        return Ok(true);
+    }
+    for c in std::str::from_utf8(&bytes[..n])?.chars() {
+        let code = match c {
+            '\r' | '\n' => KeyCode::Enter,
+            '\x08' | '\x7f' => KeyCode::Backspace,
+            '\x1b' => KeyCode::Esc,
+            '\x03' => return Ok(true),
+            '\x15' => {
+                menu.edit = Some(String::new());
+                continue;
+            }
+            _ => KeyCode::Char(c),
+        };
+        if let Err(e) = menu.key(KeyEvent::new(code, KeyModifiers::NONE)) {
+            menu.message = e.to_string();
+            break;
+        }
+        if menu.edit.is_none() {
+            break;
+        }
+    }
+    Ok(false)
+}
+
+pub fn interactive() -> Result<()> {
+    let mut menu = Menu::new()?;
+    let _screen = Screen::enter()?;
+    #[cfg(unix)]
+    let _paste = {
+        crossterm::execute!(io::stdout(), event::EnableBracketedPaste)?;
+        PasteGuard
+    };
+    let mut last = Instant::now();
+    let mut dirty = true;
+    let mut size = terminal::size()?;
+    loop {
+        let now = Instant::now();
+        let moving = !menu.paused && menu.edit.is_none();
+        if moving {
+            let period = PI * menu.meshes.len().max(2) as f32;
+            menu.angle = (menu.angle
+                + now.duration_since(last).as_secs_f32() * SPEEDS[menu.speed] * 2. * PI / 5.)
+                .rem_euclid(period);
+        }
+        last = now;
+        if dirty || moving {
+            view::draw(&menu, size, dirty)?;
+        }
+        #[cfg(windows)]
+        if menu.edit.is_some() {
+            if edit_windows(&mut menu)? {
+                break;
+            }
+            size = terminal::size()?;
+            dirty = true;
+            last = Instant::now();
+            continue;
+        }
+        dirty = false;
+        let interval = Duration::from_secs_f32(1. / RATES[menu.fps] as f32);
+        // Some Windows console hosts resize without delivering a resize event.
+        let wait = if moving {
+            interval.saturating_sub(now.elapsed())
+        } else {
+            Duration::from_millis(200)
+        };
+        if !event::poll(wait)? {
+            let current = terminal::size()?;
+            dirty = size != current;
+            size = current;
+            continue;
+        }
+        match event::read()? {
+            Event::Key(k) if k.kind != KeyEventKind::Release => {
+                match menu.key(k) {
+                    Ok(true) => break,
+                    Err(e) => menu.message = format!("{e:#}"),
+                    _ => {}
+                }
+                size = terminal::size()?;
+            }
+            Event::Paste(text) => menu.input(&text),
+            Event::Resize(..) => size = terminal::size()?,
+            _ => continue,
+        }
+        dirty = true;
+        last = Instant::now();
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

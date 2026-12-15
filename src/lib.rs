@@ -48,3 +48,22 @@ pub fn prepare(input: &str, depth: f32) -> anyhow::Result<Mesh> {
     );
     Ok(geometry::build(&emoji::rasterize(input, 96)?, depth))
 }
+
+/// Split whitespace-separated or adjacent emoji without splitting joined sequences.
+pub fn prepare_sequence<'a>(
+    inputs: impl IntoIterator<Item = &'a str>,
+    depth: f32,
+) -> anyhow::Result<Vec<Mesh>> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let symbols: Vec<_> = inputs
+        .into_iter()
+        .flat_map(|s| s.split_whitespace())
+        .flat_map(|s| s.graphemes(true))
+        .take(65)
+        .collect();
+    anyhow::ensure!(
+        (1..=64).contains(&symbols.len()),
+        "enter between 1 and 64 emoji"
+    );
+    symbols.into_iter().map(|s| prepare(s, depth)).collect()
+}

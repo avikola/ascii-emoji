@@ -54,15 +54,44 @@ fn u24(n: u32) -> [u8; 3] {
     [a, b, c]
 }
 
+pub(super) struct Animation {
+    pub cols: usize,
+    pub fps: u16,
+    pub speed: f32,
+    pub paint: Paint,
+    pub style: renderer::Style,
+}
+
+impl Animation {
+    pub(super) fn save(
+        &self,
+        meshes: &[Mesh],
+        path: &Path,
+        progress: impl FnMut(u32, u32) -> Result<()>,
+    ) -> Result<()> {
+        ensure!(
+            (12..=240).contains(&self.cols)
+                && (4..=60).contains(&self.fps)
+                && (0.25..=4.).contains(&self.speed),
+            "invalid export dimensions or timing"
+        );
+        export_with(path, |out| animation(out, meshes, self, progress))
+    }
+}
+
 fn animation(
     out: impl Write + Seek,
     meshes: &[Mesh],
-    cols: usize,
-    fps: u16,
-    speed: f32,
-    paint: Paint,
-    style: renderer::Style,
+    settings: &Animation,
+    mut progress: impl FnMut(u32, u32) -> Result<()>,
 ) -> Result<()> {
+    let Animation {
+        cols,
+        fps,
+        speed,
+        paint,
+        style,
+    } = *settings;
     let rows = cols.div_ceil(2);
 
     ensure!(
@@ -80,11 +109,13 @@ fn animation(
     let total_angle = PI * f64::from(turns);
     let ms = |i: u32| (total_ms * f64::from(i) / f64::from(count)).round() as u32;
     let frames = (0..count).map(|i| {
+        progress(i, count)?;
         let progress = f64::from(i) / f64::from(count);
         let frame = renderer::sequence(meshes, (total_angle * progress) as f32, cols, rows, style);
-        (0, frame, ms(i + 1) - ms(i))
+        Ok((0, frame, ms(i + 1) - ms(i)))
     });
-    strip(out, cols, rows, paint, frames)
+    encode_frames(out, cols, rows, paint, frames, MAX_RIFF_FILE_BYTES)?;
+    progress(count, count)
 }
 
 // WebP RIFF files hold a 32-bit size starting at byte 8 (max 2^32 - 10),
@@ -135,11 +166,29 @@ pub fn strip(
 }
 
 fn strip_with_limit(
-    mut out: impl Write + Seek,
+    out: impl Write + Seek,
     cols: usize,
     rows: usize,
     paint: Paint,
     frames: impl IntoIterator<Item = (usize, Frame, u32)>,
+    max_file_bytes: u64,
+) -> Result<()> {
+    encode_frames(
+        out,
+        cols,
+        rows,
+        paint,
+        frames.into_iter().map(Ok),
+        max_file_bytes,
+    )
+}
+
+fn encode_frames(
+    mut out: impl Write + Seek,
+    cols: usize,
+    rows: usize,
+    paint: Paint,
+    frames: impl IntoIterator<Item = Result<(usize, Frame, u32)>>,
     max_file_bytes: u64,
 ) -> Result<()> {
     ensure!(
@@ -158,7 +207,8 @@ fn strip_with_limit(
     let mut total_bytes = WEBP_HEADER_BYTES;
     let mut encoded = Vec::new();
     let mut first = true;
-    for (col, frame, delay) in frames {
+    for item in frames {
+        let (col, frame, delay) = item?;
         ensure!(
             frame.width > 0
                 && frame.width <= cols
@@ -294,13 +344,14 @@ pub fn export(
     paint: Paint,
     style: renderer::Style,
 ) -> Result<()> {
-    ensure!(
-        (12..=240).contains(&width) && (4..=60).contains(&fps) && (0.25..=4.).contains(&speed),
-        "invalid export dimensions or timing"
-    );
-    export_with(path, |out| {
-        animation(out, meshes, width, fps, speed, paint, style)
-    })
+    Animation {
+        cols: width,
+        fps,
+        speed,
+        paint,
+        style,
+    }
+    .save(meshes, path, |_, _| Ok(()))
 }
 
 #[cfg(test)]
@@ -314,14 +365,17 @@ mod tests {
         animation(
             &mut buf,
             &[mesh],
-            20,
-            4,
-            2.,
-            Paint {
-                ink: 255,
-                spacing: 0,
+            &Animation {
+                cols: 20,
+                fps: 4,
+                speed: 2.,
+                paint: Paint {
+                    ink: 255,
+                    spacing: 0,
+                },
+                style: renderer::Style::default(),
             },
-            renderer::Style::default(),
+            |_, _| Ok(()),
         )?;
         buf.set_position(0);
         let mut decoder = image_webp::WebPDecoder::new(buf)?;

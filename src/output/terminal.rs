@@ -12,7 +12,18 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod menu;
+pub use menu::interactive;
+
 struct Screen;
+impl Screen {
+    fn enter() -> io::Result<Self> {
+        terminal::enable_raw_mode()?;
+        let screen = Self;
+        execute!(io::stdout(), EnterAlternateScreen, Hide)?;
+        Ok(screen)
+    }
+}
 impl Drop for Screen {
     fn drop(&mut self) {
         let _ = execute!(io::stdout(), Show, LeaveAlternateScreen);
@@ -27,10 +38,8 @@ pub fn play(
     initial_speed: f32,
     style: renderer::Style,
 ) -> io::Result<()> {
-    terminal::enable_raw_mode()?;
-    let _screen = Screen;
+    let _screen = Screen::enter()?;
     let mut out = io::stdout();
-    execute!(out, EnterAlternateScreen, Hide)?;
     let interval = Duration::from_secs_f32(1. / fps as f32);
     let mut last = Instant::now();
     let mut speed = initial_speed;

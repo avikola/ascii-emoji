@@ -1,0 +1,88 @@
+use super::*;
+use KeyCode::{Backspace, Char, Down, Enter, Esc, Left, Right};
+
+fn press(m: &mut Menu, code: KeyCode) -> Result<bool> {
+    m.key(KeyEvent::new(code, KeyModifiers::NONE))
+}
+
+#[test]
+fn edit_sequence_without_losing_a_valid_preview() -> Result<()> {
+    let mut m = Menu::new()?;
+    press(&mut m, Enter)?;
+    m.input("👩🏾‍💻🇨🇦");
+    press(&mut m, Backspace)?;
+    assert_eq!(m.edit.as_deref(), Some("👩🏾‍💻"));
+    m.input(" 💀");
+    press(&mut m, Enter)?;
+    assert_eq!(m.meshes.len(), 2);
+    assert!(m.flat);
+    for invalid in ["".to_string(), "invalid".to_string(), "🔥".repeat(65)] {
+        press(&mut m, Enter)?;
+        m.input(&invalid);
+        assert!(press(&mut m, Enter).is_err());
+        assert_eq!(m.meshes.len(), 2);
+        assert!(!press(&mut m, Esc)?);
+        assert_eq!(m.emoji, "👩🏾‍💻 💀");
+    }
+    Ok(())
+}
+
+#[test]
+fn settings_and_fullscreen_share_the_preview() -> Result<()> {
+    let mut m = Menu::new()?;
+    for _ in 0..6 {
+        press(&mut m, Down)?;
+        press(&mut m, Right)?;
+    }
+    let a = m.animation();
+    assert!(a.style.flat);
+    assert_eq!(a.cols, 44);
+    assert!(matches!(a.style.shading, Shading::Three));
+    assert_eq!((a.style.contrast, a.speed, a.fps), (2.25, 1.25, 30));
+    press(&mut m, Char('f'))?;
+    press(&mut m, Left)?;
+    assert!(m.fullscreen && m.paused && m.angle < 0.);
+    assert!(!press(&mut m, Esc)?);
+    assert!(!m.fullscreen);
+    m.reset();
+    assert_eq!(m.animation().cols, 36);
+    assert!(press(&mut m, Char('q'))?);
+    Ok(())
+}
+
+#[test]
+fn canceled_export_is_retryable() -> Result<()> {
+    let mut m = Menu::new()?;
+    press(&mut m, Char('e'))?;
+    press(&mut m, Enter)?;
+    m.input("my spin");
+    press(&mut m, Enter)?;
+    assert_eq!(m.filename, "my spin.webp");
+    press(&mut m, Down)?;
+    press(&mut m, Right)?;
+    press(&mut m, Down)?;
+    press(&mut m, Right)?;
+    let a = m.animation();
+    assert_eq!((a.paint.ink, a.paint.spacing), (0, 1));
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join(&m.filename);
+    let err = a
+        .save(&m.meshes, &path, |n, _| {
+            ensure!(n < 2, "cancel");
+            Ok(())
+        })
+        .unwrap_err();
+    assert_eq!(err.to_string(), "cancel");
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 0);
+    let mut done = 0;
+    a.save(&m.meshes, &path, |n, total| {
+        done = n * 100 / total;
+        Ok(())
+    })?;
+    assert_eq!(done, 100);
+    assert!(path.exists());
+    assert!(a.save(&m.meshes, &path, |_, _| Ok(())).is_err());
+    assert!(!press(&mut m, Esc)?);
+    assert!(!m.exporting);
+    Ok(())
+}

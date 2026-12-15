@@ -1,0 +1,308 @@
+use super::*;
+use crate::renderer;
+use crossterm::{
+    cursor::MoveTo,
+    queue,
+    style::{Attribute, Print, SetAttribute},
+    terminal::{Clear, ClearType},
+};
+use std::io::Write;
+
+// Reserve the final column to avoid auto-wrap. Clip on grapheme boundaries,
+// budgeting two cells for non-ASCII clusters (including joined emoji).
+fn clip(s: &str, width: usize, tail: bool) -> String {
+    let clean: String = s.chars().filter(|c| !c.is_control()).collect();
+    let mut left = width;
+    let mut fits = |g: &&str| {
+        let cells = if g.is_ascii() { 1 } else { 2 };
+        if cells > left {
+            return false;
+        }
+        left -= cells;
+        true
+    };
+    if tail {
+        clean
+            .graphemes(true)
+            .rev()
+            .take_while(&mut fits)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect()
+    } else {
+        clean.graphemes(true).take_while(&mut fits).collect()
+    }
+}
+
+impl Menu {
+    fn label(&self, row: Row, limit: usize) -> String {
+        let (name, value) = match row {
+            Emoji => ("Emoji", self.emoji.clone()),
+            Rotation => ("Rotation", if self.flat { "2D" } else { "3D" }.into()),
+            Density => (
+                "Density",
+                ["Sparse", "Low", "Medium", "High"][self.density].into(),
+            ),
+            Symbols => ("Symbols", ["3", "5", "11", "25"][self.symbols].into()),
+            Contrast => ("Contrast", self.style().contrast.to_string()),
+            Speed => ("Speed", format!("{}x", SPEEDS[self.speed])),
+            Fps => ("FPS", RATES[self.fps].to_string()),
+            File => ("File", self.filename.clone()),
+            Ink => ("Ink", if self.black { "Black" } else { "White" }.into()),
+            Spacing => ("Spacing", self.spacing.to_string()),
+            Preview => return "Fullscreen    F".into(),
+            Export => return "Export WebP   E".into(),
+            Reset => return "Reset settings".into(),
+            Quit => return "Quit          Q".into(),
+            Save => return "Save WebP     S".into(),
+            Back => return "Back        Esc".into(),
+        };
+        if matches!(row, File | Emoji) {
+            let tail = row == File;
+            let width = if tail { 6 } else { 10 };
+            let space = limit.saturating_sub(width);
+            let visible = clip(&value, space, tail);
+            if visible == value {
+                return format!("{name:<width$}{visible}");
+            }
+            let short = clip(&value, space.saturating_sub(3), tail);
+            return if tail {
+                format!("File  ...{short}")
+            } else {
+                format!("Emoji     {short}...")
+            };
+        }
+        format!("{name:<10}< {value} >")
+    }
+    fn hint(&self) -> &'static str {
+        if self.edit.is_some() {
+            return if self.row() == Emoji {
+                "Paste emoji   Enter apply   Esc cancel"
+            } else {
+                "Name or path   Enter apply   Esc cancel"
+            };
+        }
+        if self.fullscreen {
+            return "Esc back   Space pause/play   Left/Right step";
+        }
+        match self.row() {
+            Emoji => "Enter to type or paste emoji",
+            File => "Enter to change filename or folder",
+            Ink if self.black => "Black letters for a light background",
+            Ink => "White letters for a dark background",
+            Spacing => "Padding around exported letters",
+            Rotation => "2D flat   3D raised",
+            Density => "More columns add detail",
+            Symbols => "Number of different ASCII characters",
+            Contrast => "Higher values emphasize light and dark",
+            Speed => "Rotation speed",
+            Fps => "Frames per second",
+            Reset => "Keep your emoji and restore defaults",
+            _ => "Enter to select",
+        }
+    }
+}
+
+pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Result<()> {
+    let w = cols.saturating_sub(1);
+    let mut buf = Vec::new();
+    if dirty {
+        queue!(buf, Clear(ClearType::All))?
+    }
+    if w < 24 || rows < 9 {
+        if dirty && rows > 0 {
+            queue!(
+                buf,
+                MoveTo(0, 0),
+                Print(clip("Enlarge window", w.into(), false))
+            )?;
+        }
+        return flush(&buf);
+    }
+    let side = !m.fullscreen && w >= 64;
+    let banner = if m.fullscreen { 0 } else { 2 };
+    let footer = if m.fullscreen { 1 } else { 3 };
+    let available = rows - banner - footer;
+    let list = m.rows();
+    let list_height = if m.fullscreen {
+        0
+    } else if side {
+        available
+    } else {
+        (available / 2).max(3).min(list.len() as u16)
+    };
+    let area_w = if side { w - 29 } else { w };
+    let area_h = if side {
+        available
+    } else {
+        available - list_height
+    };
+    let desired = if m.fullscreen {
+        240
+    } else {
+        WIDTHS[m.density] as u16
+    };
+    let frame_w = desired.min(area_w).min(area_h.saturating_mul(2)) & !1;
+    let frame_h = frame_w / 2;
+    if frame_h >= 2 {
+        let frame = renderer::sequence(
+            &m.meshes,
+            m.angle,
+            frame_w.into(),
+            frame_h.into(),
+            m.style(),
+        );
+        for (y, line) in frame.lines().enumerate() {
+            queue!(
+                buf,
+                MoveTo(
+                    (area_w - frame_w) / 2,
+                    banner + (area_h - frame_h) / 2 + y as u16
+                ),
+                Print(line)
+            )?;
+        }
+    }
+    if dirty {
+        if !m.fullscreen {
+            let heading = if m.exporting {
+                "Export WebP"
+            } else {
+                "ascii-emoji"
+            };
+            let state = if m.edit.is_some() {
+                "Editing"
+            } else if m.paused {
+                "Paused"
+            } else {
+                "Live"
+            };
+            let a = m.animation();
+            let px = a.cols * (8 + 2 * usize::from(m.spacing));
+            let info = if m.exporting {
+                format!("{px} x {px} px")
+            } else {
+                format!("{state}   {frame_w} x {frame_h}")
+            };
+            queue!(
+                buf,
+                MoveTo(1, 0),
+                SetAttribute(Attribute::Bold),
+                Print(heading),
+                SetAttribute(Attribute::Reset)
+            )?;
+            if w as usize > heading.len() + info.len() + 3 {
+                queue!(buf, MoveTo(w - info.len() as u16 - 1, 0), Print(info))?;
+            }
+            let x = if side {
+                area_w + 1
+            } else {
+                (w.saturating_sub(28)) / 2
+            };
+            let gap = u16::from(side && list_height > list.len() as u16);
+            let top = if side {
+                banner + list_height.saturating_sub(list.len() as u16 + gap) / 2
+            } else {
+                banner + area_h
+            };
+            let start = m
+                .selected
+                .saturating_sub(list_height as usize / 2)
+                .min(list.len().saturating_sub(list_height as usize));
+            for (i, &row) in list
+                .iter()
+                .enumerate()
+                .skip(start)
+                .take(list_height as usize)
+            {
+                let active = i == m.selected;
+                let mark = if active { "> " } else { "  " };
+                let label = m.label(row, usize::from(w - x - 2));
+                let extra = if matches!(row, Preview | Export | Reset | Quit | Save | Back) {
+                    gap
+                } else {
+                    0
+                };
+                queue!(buf, MoveTo(x, top + (i - start) as u16 + extra))?;
+                if active {
+                    queue!(buf, SetAttribute(Attribute::Reverse))?
+                }
+                queue!(
+                    buf,
+                    Print(mark),
+                    Print(label),
+                    SetAttribute(Attribute::Reset)
+                )?;
+            }
+            let limit = usize::from(w - 1);
+            if let Some(text) = &m.edit {
+                queue!(
+                    buf,
+                    MoveTo(1, rows - 3),
+                    Print("> "),
+                    Print(clip(text, limit - 3, true)),
+                    Print("_")
+                )?;
+            } else if m.exporting {
+                let path = std::env::current_dir()
+                    .unwrap_or_default()
+                    .join(&m.filename);
+                let folder = path.parent().unwrap_or(&path);
+                queue!(
+                    buf,
+                    MoveTo(1, rows - 3),
+                    Print(clip(&format!("Folder  {}", folder.display()), limit, true))
+                )?;
+            }
+            let hint = if m.message.is_empty() {
+                m.hint()
+            } else {
+                &m.message
+            };
+            queue!(
+                buf,
+                MoveTo(1, rows - 2),
+                Print(clip(hint, limit, !m.message.is_empty()))
+            )?;
+        }
+        let keys = if m.fullscreen {
+            m.hint()
+        } else if m.edit.is_some() {
+            "Esc cancel   Ctrl+U clear"
+        } else if m.exporting {
+            "S save   Esc back   Arrows adjust"
+        } else if w >= 75 {
+            "Up/Down move   Left/Right adjust   Space pause   F fullscreen   E export"
+        } else if w >= 64 {
+            "Arrows adjust   Space pause   F fullscreen   E export   Q quit"
+        } else {
+            "E export  F view  Q quit"
+        };
+        queue!(
+            buf,
+            MoveTo(1, rows - 1),
+            Print(clip(keys, usize::from(w - 1), false))
+        )?;
+    }
+    flush(&buf)
+}
+
+fn flush(buf: &[u8]) -> io::Result<()> {
+    let mut out = io::stdout().lock();
+    out.write_all(buf)?;
+    out.flush()
+}
+
+pub(super) fn progress(percent: u32) -> io::Result<()> {
+    let (cols, rows) = terminal::size()?;
+    let mut buf = Vec::new();
+    let text = format!("Saving {percent:3}%   Esc cancel");
+    queue!(
+        buf,
+        MoveTo(0, rows.saturating_sub(1)),
+        Clear(ClearType::CurrentLine),
+        Print(clip(&text, cols.saturating_sub(1).into(), false))
+    )?;
+    flush(&buf)
+}

@@ -1,7 +1,7 @@
 use anyhow::{Result, ensure};
 use ascii_emoji::{
     output::{terminal, webp},
-    prepare, renderer,
+    prepare_sequence, renderer,
 };
 use clap::{Parser, ValueEnum};
 use std::{
@@ -37,6 +37,7 @@ impl Density {
 #[derive(Parser)]
 #[command(
     version,
+    after_help = "Run without arguments in a terminal to open the interactive preview.",
     about = "Spin one or more emoji in monochrome ASCII. Press q to quit."
 )]
 struct Args {
@@ -81,23 +82,15 @@ struct Args {
     still: bool,
 }
 fn main() -> Result<()> {
+    if std::env::args_os().len() == 1 && io::stdin().is_terminal() && io::stdout().is_terminal() {
+        return terminal::interactive();
+    }
     let a = Args::parse();
     ensure!(
         (0.25..=4.).contains(&a.speed),
         "speed must be between 0.25 and 4"
     );
-    use unicode_segmentation::UnicodeSegmentation;
-    let symbols: Vec<_> = a
-        .emoji
-        .iter()
-        .flat_map(|s| s.split_whitespace())
-        .flat_map(|s| s.graphemes(true))
-        .take(65)
-        .collect();
-    ensure!(
-        (1..=64).contains(&symbols.len()),
-        "enter between 1 and 64 emoji"
-    );
+    let meshes = prepare_sequence(a.emoji.iter().map(String::as_str), a.depth)?;
     ensure!(
         (0.25..=3.).contains(&a.contrast),
         "contrast must be between 0.25 and 3"
@@ -105,12 +98,8 @@ fn main() -> Result<()> {
     let style = renderer::Style {
         contrast: a.contrast,
         shading: a.symbols,
-        flat: a.mode.as_deref().map_or(symbols.len() > 1, |m| m == "2d"),
+        flat: a.mode.as_deref().map_or(meshes.len() > 1, |m| m == "2d"),
     };
-    let meshes = symbols
-        .into_iter()
-        .map(|s| prepare(s, a.depth))
-        .collect::<Result<Vec<_>>>()?;
     let columns = a.density.map(Density::columns).or(a.width).unwrap_or(80);
     let width = usize::from(columns);
     if let Some(path) = a.export {
