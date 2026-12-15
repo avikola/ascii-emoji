@@ -431,7 +431,7 @@ pub fn interactive() -> Result<()> {
         }
         #[cfg(windows)]
         if menu.edit.is_some() {
-            if windows::edit(&mut menu)? {
+            if windows::edit(&mut menu, size)? {
                 break;
             }
             size = terminal::size()?;

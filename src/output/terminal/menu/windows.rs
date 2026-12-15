@@ -9,10 +9,16 @@ use windows_sys::Win32::UI::Controls::Dialogs::*;
 
 // Read key-down records directly so Esc is never buffered by the console line
 // editor. A key-up can arrive between the two UTF-16 units of a pasted emoji.
-pub(super) fn edit(menu: &mut Menu) -> Result<bool> {
+pub(super) fn edit(menu: &mut Menu, size: (u16, u16)) -> Result<bool> {
     let console = Console::from(Handle::current_in_handle()?);
     let mut high = None;
     loop {
+        while console.number_of_console_input_events()? == 0 {
+            std::thread::sleep(Duration::from_millis(16));
+            if terminal::size()? != size && high.is_none() {
+                return Ok(false);
+            }
+        }
         let record = match console.read_single_input_event()? {
             InputRecord::KeyEvent(k) if k.key_down => k,
             InputRecord::WindowBufferSizeEvent(_) if high.is_none() => return Ok(false),
@@ -30,17 +36,43 @@ pub(super) fn edit(menu: &mut Menu) -> Result<bool> {
                 continue;
             }
             (_, u) => {
-                let Some(Ok(c)) = char::decode_utf16(high.into_iter().chain([u])).next() else {
+                let Some(c) = decode_unit(high, u) else {
                     high = None;
                     continue;
                 };
                 KeyCode::Char(c).into()
             }
         };
-        return Ok(menu.dispatch(key));
+        let repeat = if matches!(key.code, KeyCode::Backspace | KeyCode::Char(_)) {
+            record.repeat_count.max(1)
+        } else {
+            1
+        };
+        for _ in 0..repeat {
+            if menu.dispatch(key) {
+                return Ok(true);
+            }
+            if menu.edit.is_none() || !menu.message.is_empty() {
+                break;
+            }
+        }
+        return Ok(false);
     }
 }
 
+fn decode_unit(high: Option<u16>, u: u16) -> Option<char> {
+    if (0xdc00..=0xdfff).contains(&u) {
+        char::decode_utf16([high?, u]).next()?.ok()
+    } else {
+        char::from_u32(u.into())
+    }
+}
+#[test]
+fn recover_after_incomplete_surrogate() {
+    assert_eq!(decode_unit(Some(0xd83d), 65), Some('A'));
+    assert_eq!(decode_unit(Some(0xd83d), 0xdd25), Some('🔥'));
+    assert_eq!(decode_unit(None, 0xdd25), None);
+}
 pub(super) fn browse(menu: &mut Menu) -> Result<()> {
     let mut buffer = vec![0u16; 32768];
     let path = menu.export_path()?;
