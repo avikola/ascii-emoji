@@ -35,6 +35,22 @@ fn clip(s: &str, width: usize, tail: bool) -> String {
     }
 }
 
+fn labeled_path(label: &str, path: &str, limit: usize) -> String {
+    let space = limit.saturating_sub(label.len());
+    let visible = clip(path, space, true);
+    if visible == path {
+        format!("{label}{visible}")
+    } else {
+        format!("{label}...{}", clip(path, space.saturating_sub(3), true))
+    }
+}
+#[test]
+fn path_clipping_retains_action_and_filename() {
+    assert_eq!(
+        labeled_path("Saved ", "long/path/test.mp4", 17),
+        "Saved ...test.mp4"
+    );
+}
 impl Menu {
     fn label(&self, row: Row, limit: usize) -> String {
         let (name, value) = match row {
@@ -273,7 +289,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
                 queue!(
                     buf,
                     MoveTo(1, rows - 3),
-                    Print(clip(&format!("Folder  {}", folder.display()), limit, true))
+                    Print(labeled_path("Folder  ", &folder.to_string_lossy(), limit))
                 )?;
             }
             let hint = if m.message.is_empty() {
@@ -284,7 +300,11 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
             queue!(
                 buf,
                 MoveTo(1, rows - 2),
-                Print(clip(hint, limit, !m.message.is_empty()))
+                Print(if let Some(path) = hint.strip_prefix("Saved ") {
+                    labeled_path("Saved ", path, limit)
+                } else {
+                    clip(hint, limit, false)
+                })
             )?;
         }
         let keys = if m.page == Page::Fullscreen {
