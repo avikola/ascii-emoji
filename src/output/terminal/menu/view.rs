@@ -40,7 +40,7 @@ impl Menu {
         let (name, value) = match row {
             Emoji => ("Emoji", self.emoji.clone()),
             Rotation => ("Rotation", if self.flat { "2D" } else { "3D" }.into()),
-            Density => ("Density", format!("{:?}", self.density)),
+            Coverage => ("Density", format!("{:?}", self.density)),
             Symbols => ("Variation", self.symbols.to_string()),
             Contrast => ("Contrast", self.style().contrast.to_string()),
             Speed => ("Speed", format!("{}x", self.speed)),
@@ -104,7 +104,7 @@ impl Menu {
             #[cfg(windows)]
             Browse => "Choose a file and folder in Windows",
             Rotation => "2D flat   3D raised",
-            Density => "Fewer or more characters at the same size",
+            Coverage => "Fewer or more characters at the same size",
             Symbols => "Number of different ASCII characters",
             Contrast => "Higher values emphasize light and dark",
             Speed => "Rotation speed",

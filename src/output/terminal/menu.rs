@@ -20,7 +20,7 @@ use std::{
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::renderer::Density as Grid;
+use crate::renderer::Density;
 use clap::ValueEnum;
 fn cycle<T: Copy + PartialEq>(options: &[T], current: T, delta: isize) -> T {
     let index = options
@@ -36,7 +36,7 @@ const RATES: [u16; 7] = [4, 8, 12, 15, 24, 30, 60];
 enum Row {
     Emoji,
     Rotation,
-    Density,
+    Coverage,
     Symbols,
     Contrast,
     Speed,
@@ -63,7 +63,7 @@ impl Row {
     }
 }
 const MAIN: &[Row] = &[
-    Emoji, Rotation, Density, Symbols, Contrast, Speed, Fps, Preview, Export, Reset, Quit,
+    Emoji, Rotation, Coverage, Symbols, Contrast, Speed, Fps, Preview, Export, Reset, Quit,
 ];
 const SAVE: &[Row] = &[
     File,
@@ -86,7 +86,7 @@ struct Menu {
     emoji: String,
     meshes: Vec<Mesh>,
     flat: bool,
-    density: Grid,
+    density: Density,
     symbols: Shading,
     contrast_quarters: u8,
     speed: f32,
@@ -112,7 +112,7 @@ impl Menu {
             flat: meshes.len() > 1,
             emoji,
             meshes,
-            density: Grid::Medium,
+            density: Density::Medium,
             symbols: Shading::Textured,
             contrast_quarters: 8,
             speed: 1.,
@@ -172,7 +172,7 @@ impl Menu {
     fn adjust(&mut self, delta: isize) {
         match self.row() {
             Rotation => self.flat = !self.flat,
-            Density => self.density = cycle(Grid::value_variants(), self.density, delta),
+            Coverage => self.density = cycle(Density::value_variants(), self.density, delta),
             Symbols => self.symbols = cycle(Shading::value_variants(), self.symbols, delta),
             Contrast => {
                 self.contrast_quarters = self
