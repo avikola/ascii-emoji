@@ -86,11 +86,6 @@ fn main() -> Result<()> {
     let columns = a.width.unwrap_or(80);
     let width = usize::from(columns);
     if let Some(path) = a.export {
-        ensure!(
-            path.extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("webp") || e.eq_ignore_ascii_case("mp4")),
-            "choose a .webp or .mp4 file"
-        );
         let ink = match a.theme.unwrap_or(Theme::Dark) {
             Theme::Dark => 255,
             Theme::Light => 0,

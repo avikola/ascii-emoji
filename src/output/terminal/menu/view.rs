@@ -70,7 +70,7 @@ impl Menu {
                     .into_owned(),
             ),
             Ink => ("Text", if self.black { "Black" } else { "White" }.into()),
-            Format => ("Format", if self.video { "MP4" } else { "WebP" }.into()),
+            Format => ("Format", self.format.label().into()),
             #[cfg(windows)]
             Browse => return "Browse...     B".into(),
             Preview => return "Fullscreen    F".into(),
@@ -111,11 +111,11 @@ impl Menu {
         match self.row() {
             Emoji => "Enter to type or paste emoji",
             File => "Enter to change filename or folder",
-            Ink if self.video && self.black => "Black text on white",
-            Ink if self.video => "White text on black",
+            Ink if self.format == ExportFormat::Mp4 && self.black => "Black text on white",
+            Ink if self.format == ExportFormat::Mp4 => "White text on black",
             Ink if self.black => "Black letters for a light background",
             Ink => "White letters for a dark background",
-            Format if self.video => "MP4 video with a solid background",
+            Format if self.format == ExportFormat::Mp4 => "MP4 video with a solid background",
             Format => "Looping WebP with a transparent background",
             #[cfg(windows)]
             Browse => "Choose a file and folder in Windows",

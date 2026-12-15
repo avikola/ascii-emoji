@@ -2,6 +2,7 @@
 mod view;
 
 use super::{STEP_ANGLE, Screen, advance, interrupt};
+use crate::output::webp::ExportFormat;
 use crate::{
     Mesh,
     output::webp,
@@ -98,7 +99,7 @@ struct Menu {
     edit: Option<String>,
     filename: PathBuf,
     black: bool,
-    video: bool,
+    format: ExportFormat,
     message: String,
 }
 
@@ -124,7 +125,7 @@ impl Menu {
             edit: None,
             filename: PathBuf::new(),
             black: false,
-            video: false,
+            format: ExportFormat::Webp,
             message: String::new(),
         }
     }
@@ -184,8 +185,11 @@ impl Menu {
             Fps => self.fps = cycle(&RATES, self.fps, delta),
             Ink => self.black = !self.black,
             Format => {
-                self.video = !self.video;
-                self.filename.set_extension(self.extension());
+                self.format = match self.format {
+                    ExportFormat::Webp => ExportFormat::Mp4,
+                    ExportFormat::Mp4 => ExportFormat::Webp,
+                };
+                self.filename.set_extension(self.format.extension());
             }
             _ => {}
         }
@@ -231,17 +235,13 @@ impl Menu {
                     self.available_filename(&path)?
                 } else if !webp::names_file(&path) {
                     anyhow::bail!("Choose an existing folder")
-                } else if let Some(ext) = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .filter(|e| e.eq_ignore_ascii_case("mp4") || e.eq_ignore_ascii_case("webp"))
-                {
-                    self.video = ext.eq_ignore_ascii_case("mp4");
+                } else if let Some(format) = ExportFormat::from_path(&path) {
+                    self.format = format;
                     path
                 } else {
                     let mut path = path;
                     path.as_mut_os_string()
-                        .push(format!(".{}", self.extension()));
+                        .push(format!(".{}", self.format.extension()));
                     path
                 };
             }
@@ -252,15 +252,12 @@ impl Menu {
         Ok(())
     }
 
-    fn extension(&self) -> &'static str {
-        if self.video { "mp4" } else { "webp" }
-    }
     fn available_filename(&self, folder: &Path) -> Result<PathBuf> {
         for n in 1..=9999 {
             let name = if n == 1 {
-                format!("ascii-emoji.{}", self.extension())
+                format!("ascii-emoji.{}", self.format.extension())
             } else {
-                format!("ascii-emoji-{n}.{}", self.extension())
+                format!("ascii-emoji-{n}.{}", self.format.extension())
             };
             let candidate = folder.join(name);
             match candidate.symlink_metadata() {
@@ -281,7 +278,7 @@ impl Menu {
         self.selected = 0;
         self.filename = self.available_filename(Path::new("")).unwrap_or_else(|e| {
             self.message = e.to_string();
-            format!("ascii-emoji.{}", self.extension()).into()
+            format!("ascii-emoji.{}", self.format.extension()).into()
         });
     }
     fn back(&mut self) {

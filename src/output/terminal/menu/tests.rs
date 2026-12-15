@@ -63,7 +63,7 @@ fn canceled_export_is_retryable() -> Result<()> {
     press(&mut m, Down)?;
     press(&mut m, Right)?;
     let a = m.animation();
-    assert!(m.video);
+    assert!(m.format == ExportFormat::Mp4);
     assert_eq!((a.paint.ink, a.paint.spacing), (0, 0));
     let dir = tempfile::tempdir()?;
     let path = dir.path().join(&m.filename);

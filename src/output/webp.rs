@@ -55,6 +55,31 @@ fn u24(n: u32) -> [u8; 3] {
     [a, b, c]
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ExportFormat {
+    Webp,
+    Mp4,
+}
+impl ExportFormat {
+    pub(super) fn from_path(path: &Path) -> Option<Self> {
+        let ext = path.extension()?;
+        [Self::Webp, Self::Mp4]
+            .into_iter()
+            .find(|format| ext.eq_ignore_ascii_case(format.extension()))
+    }
+    pub(super) fn extension(self) -> &'static str {
+        match self {
+            Self::Mp4 => "mp4",
+            Self::Webp => "webp",
+        }
+    }
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::Mp4 => "MP4",
+            Self::Webp => "WebP",
+        }
+    }
+}
 pub(super) struct Animation {
     pub cols: usize,
     pub fps: u16,
@@ -81,11 +106,9 @@ impl Animation {
                 && (0.25..=4.).contains(&self.speed),
             "invalid export dimensions or timing"
         );
-        let video = path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4"));
+        let format = ExportFormat::from_path(path).context("choose a .webp or .mp4 file")?;
         export_with(path, |out| {
-            encode_animation(out, meshes, self, progress, video)
+            encode_animation(out, meshes, self, progress, format)
         })
     }
 }
@@ -95,7 +118,7 @@ fn encode_animation(
     meshes: &[Mesh],
     settings: &Animation,
     mut progress: impl FnMut(u32, u32) -> Result<()>,
-    video: bool,
+    format: ExportFormat,
 ) -> Result<()> {
     let Animation {
         cols,
@@ -126,7 +149,7 @@ fn encode_animation(
         let frame = renderer::sequence(meshes, (total_angle * progress) as f32, cols, rows, style);
         Ok((0, frame, ms(i + 1) - ms(i)))
     });
-    if video {
+    if format == ExportFormat::Mp4 {
         video::encode(out, settings, frames)?;
     } else {
         encode_frames(out, cols, rows, paint, frames, MAX_RIFF_FILE_BYTES)?;
@@ -395,7 +418,7 @@ mod tests {
                 style: renderer::Style::default(),
             },
             |_, _| Ok(()),
-            false,
+            ExportFormat::Webp,
         )?;
         buf.set_position(0);
         let mut decoder = image_webp::WebPDecoder::new(buf)?;

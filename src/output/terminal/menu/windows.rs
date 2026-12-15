@@ -90,7 +90,7 @@ pub(super) fn browse(menu: &mut Menu) -> Result<()> {
     });
     ensure!(name.len() < buffer.len(), "Path too long");
     buffer[..name.len()].copy_from_slice(&name);
-    let ext = menu.extension();
+    let ext = menu.format.extension();
     let filter = format!("{ext} (*.{ext})\0*.{ext}\0\0")
         .encode_utf16()
         .collect::<Vec<_>>();
@@ -119,9 +119,7 @@ pub(super) fn browse(menu: &mut Menu) -> Result<()> {
         .context("Invalid path")?;
     let path = OsString::from_wide(&buffer[..end]);
     ensure!(
-        Path::new(&path)
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case(ext)),
+        ExportFormat::from_path(Path::new(&path)) == Some(menu.format),
         "Choose a .{ext} file"
     );
     menu.filename = path.into();
