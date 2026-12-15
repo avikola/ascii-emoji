@@ -231,6 +231,7 @@ fn mp4_preserves_sequence_timing_and_existing_files() {
         mp4::Mp4Reader::read_header(std::io::Cursor::new(&bytes), bytes.len() as u64).unwrap();
     let track = &file.tracks()[&1];
     assert_eq!((track.width(), track.height()), (104, 112));
+    assert_eq!(track.sequence_parameter_set().unwrap()[1], 66);
     assert_eq!(track.sample_count(), 8);
     assert_eq!(track.duration().as_millis(), 1875);
     assert!(!export().status.success());

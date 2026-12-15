@@ -4,7 +4,7 @@ use crate::Frame;
 use anyhow::{Context, Result, ensure};
 use mp4::{AvcConfig, Mp4Config, Mp4Sample, Mp4Writer, TrackConfig};
 use rusty_h264_common::{YuvFrame, nal::split_annex_b};
-use rusty_h264_encoder::{Encoder, EncoderConfig, Preset};
+use rusty_h264_encoder::{Encoder, EncoderConfig};
 use std::io::{Seek, Write};
 
 pub(super) fn encode(
@@ -13,13 +13,11 @@ pub(super) fn encode(
     frames: impl Iterator<Item = Result<(usize, Frame, u32)>>,
 ) -> Result<()> {
     let (width, height) = settings.dimensions();
-    let mut config = EncoderConfig::new(width, height);
-    config.preset = Preset::Fast;
+    // Baseline uses one reference, no lookahead or B-frames, and needs
+    // no High-profile extension in the MP4 AVC configuration record.
+    let mut config = EncoderConfig::baseline(width, height);
     config.framerate = settings.fps.into();
-    // Keep each sample in display order, with no buffered frames on cancellation.
-    config.bframes = 0;
-    config.lookahead = 0;
-    config.mbtree = false;
+    config.level_idc = level(width, height, settings.fps)?;
     config.qp = 18;
     let mut encoder =
         Encoder::new(config).map_err(|e| anyhow::anyhow!("Cannot start video encoder: {e:?}"))?;
@@ -95,4 +93,30 @@ pub(super) fn encode(
     );
     writer.write_end()?;
     Ok(())
+}
+
+// H.264 Annex A, table A-1: level, macroblocks/frame, macroblocks/second.
+fn level(width: usize, height: usize, fps: u16) -> Result<u8> {
+    let blocks = width.div_ceil(16) * height.div_ceil(16);
+    [
+        (30, 1620, 40500),
+        (31, 3600, 108000),
+        (32, 5120, 216000),
+        (40, 8192, 245760),
+        (42, 8704, 522240),
+        (50, 22080, 589824),
+        (51, 36864, 983040),
+        (52, 36864, 2073600),
+        (60, 139264, 4177920),
+    ]
+    .into_iter()
+    .find(|&(_, size, rate)| blocks <= size && blocks * usize::from(fps) <= rate)
+    .map(|(level, _, _)| level)
+    .context("Reduce video size or frame rate")
+}
+#[test]
+fn level_accounts_for_frame_rate() {
+    assert_eq!(level(640, 640, 24).unwrap(), 30);
+    assert_eq!(level(640, 640, 60).unwrap(), 31);
+    assert_eq!(level(3360, 3360, 60).unwrap(), 60);
 }
