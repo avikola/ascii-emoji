@@ -195,12 +195,12 @@ impl Menu {
         if !self.row().is_text() || self.page == Page::Fullscreen {
             return;
         }
-        let buf = self.edit.get_or_insert_with(String::new);
-        if buf.len() + text.len() > 4096 || text.chars().any(char::is_control) {
-            self.message = "Paste a single line under 4096 bytes".into();
+        let len = self.edit.as_ref().map_or(0, String::len);
+        if len + text.len() > 4096 || text.chars().any(char::is_control) {
+            self.message = "Paste a single line up to 4096 bytes".into();
             return;
         }
-        buf.push_str(text);
+        self.edit.get_or_insert_with(String::new).push_str(text);
         self.message.clear();
     }
 

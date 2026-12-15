@@ -161,3 +161,14 @@ fn escape_discards_filename_edits_and_keeps_export_open() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn invalid_paste_does_not_start_an_edit() -> Result<()> {
+    let mut m = Menu::new()?;
+    for invalid in ["🔥\n".to_owned(), "x".repeat(4097)] {
+        m.input(&invalid);
+        assert!(m.edit.is_none());
+        assert!(!m.message.is_empty());
+    }
+    Ok(())
+}
