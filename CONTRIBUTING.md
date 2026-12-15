@@ -45,10 +45,12 @@ Use a Conventional Commit title for your PR. The squash commit becomes the chang
 - `feat(cli)!: remove a flag` signals a breaking change. Before 1.0 this increments the minor version. After 1.0 it increments the major version.
 - Use `docs:`, `ci:` or `chore:` for maintenance. These changes alone do not trigger a release.
 
-After a merge to `main`, [Release preparation](.github/workflows/release-preparation.yml) uses Release Please to open or refresh a PR with the proposed Cargo version, lockfile, release manifest, changelog and README download links. Review the generated notes and approve the CI run if GitHub prompts you. Merge the release PR when ready to publish.
+To start a release, choose **Actions → Release preparation → Run workflow** on `main`. Release Please calculates the version from merged PRs since the last release. It opens a PR with the Cargo files, release manifest, changelog and README downloads if there are releasable changes.
 
-Release Please creates the GitHub release and its tag, then dispatches [Release](.github/workflows/release.yml) on that tag. After [CI](.github/workflows/ci.yml) passes, `github-release` attaches the tested archives and checksums. Then `cargo-release` publishes to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing).
+While that PR is open, merges into `main` refresh it. Review the latest version and notes, and choose **Approve and run workflows** if GitHub requests approval for the bot's changes. All PRs must be current with `main` before merging. Let Release Please refresh the release branch so it can recalculate the version.
+
+Merge the release PR to publish. [Release](.github/workflows/release.yml) creates a protected tag and draft at the merge commit and runs [CI](.github/workflows/ci.yml) on the tag. The `github-release` job verifies all three uploaded archives and the checksum file before publishing the immutable release. Then `cargo-release` publishes to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing).
 
 Register repository `avikola/ascii-emoji`, workflow `release.yml` and environment `crates-io` on crates.io. The environment accepts only `v*` tags.
 
-For recovery, rerun failed jobs first. If the dispatch failed or the artifacts expired, run `gh workflow run release.yml --ref vX.Y.Z` with the existing release tag. A complete set of downloads is left in place. If an upload was interrupted, inspect the partial set before retrying. Versions already in the crates.io index are skipped.
+For recovery, rerun failed jobs first. If the dispatch failed or the artifacts expired, run `gh workflow run release.yml --ref vX.Y.Z` with the existing release tag. Recovery can replace assets in an unpublished draft. It leaves published downloads intact and skips versions already in the crates.io index.

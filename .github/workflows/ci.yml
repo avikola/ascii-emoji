@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup update stable --no-self-update
       - run: cargo +stable fmt --check
 
@@ -28,6 +30,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup update stable --no-self-update
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
 
@@ -39,6 +43,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup update stable --no-self-update
       - run: cargo +stable test --locked --release -- --include-ignored
       - name: Package and smoke-test the native CLI
@@ -58,6 +64,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup update stable --no-self-update
       - run: cargo +stable package --locked
 
@@ -65,11 +73,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - run: python3 -B -m unittest discover -s .github/scripts
 
   minimum-rust:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
       - run: cargo +1.88.0 check --locked --all-targets
