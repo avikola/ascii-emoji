@@ -14,6 +14,15 @@ class ReleaseNotesTests(unittest.TestCase):
         changes = (root / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertTrue(release_notes(f"v{version}", cargo["package"]["version"], changes))
 
+    def test_readme_downloads_match_the_release(self):
+        root = Path(__file__).resolve().parents[2]
+        version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+        downloads = (root / "README.md").read_text(encoding="utf-8").split("### Download and run")[1].split("### Install with Cargo")[0]
+        releases = "https://github.com/avikola/ascii-emoji/releases"
+        self.assertIn(f"[v{version}]({releases}/tag/v{version})", downloads)
+        for archive in ("x86_64-pc-windows-msvc.zip", "aarch64-apple-darwin.tar.gz", "x86_64-unknown-linux-gnu.tar.gz"):
+            self.assertIn(f"]({releases}/download/v{version}/ascii-emoji-v{version}-{archive})", downloads)
+
     def test_only_the_tagged_section_is_included(self):
         changes = """# Changelog
 ## Unreleased

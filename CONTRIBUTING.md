@@ -45,7 +45,7 @@ Use a Conventional Commit title for your PR. The squash commit becomes the chang
 - `feat(cli)!: remove a flag` signals a breaking change. Before 1.0 this increments the minor version. After 1.0 it increments the major version.
 - Use `docs:`, `ci:` or `chore:` for maintenance. These changes alone do not trigger a release.
 
-After a merge to `main`, [Release preparation](.github/workflows/release-preparation.yml) uses Release Please to open or refresh a PR with the proposed Cargo version, lockfile, release manifest and changelog. Review the generated notes and approve the CI run if GitHub prompts you. Merge the release PR when ready to publish.
+After a merge to `main`, [Release preparation](.github/workflows/release-preparation.yml) uses Release Please to open or refresh a PR with the proposed Cargo version, lockfile, release manifest, changelog and README download links. Review the generated notes and approve the CI run if GitHub prompts you. Merge the release PR when ready to publish.
 
 Release Please creates the GitHub release and its tag, then dispatches [Release](.github/workflows/release.yml) on that tag. After [CI](.github/workflows/ci.yml) passes, `github-release` attaches the tested archives and checksums. Then `cargo-release` publishes to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing).
 
