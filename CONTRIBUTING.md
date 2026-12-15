@@ -42,8 +42,8 @@ Summarize user-visible changes under `## Unreleased` in [the changelog](CHANGELO
 
 For a release, choose a [Semantic Versioning](https://semver.org/) version, update Cargo.toml and Cargo.lock, and move the entries under a dated heading such as `## [0.1.0] - YYYY-MM-DD`. Keep an empty Unreleased section above it. Preview the notes from the repository root with `python .github/scripts/release_notes.py v0.1.0` (Python 3.11+).
 
-After merging the release changes, push the matching `vX.Y.Z` tag on the reviewed commit. Once all checks pass, GitHub Actions validates the tag and creates a GitHub release with the dated notes, platform archives and checksums. The `publish-crate` job then publishes the same commit to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing).
+After merging the release changes, push the matching `vX.Y.Z` tag on the reviewed commit. [The release workflow](.github/workflows/release.yml) runs [the CI checks](.github/workflows/ci.yml) on that commit. Once they pass, the `github-release` job validates the tag and creates a GitHub release with the dated notes, platform archives and checksums. The `cargo-release` job then publishes the same commit to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing).
 
-The crates.io publisher must match repository `avikola/ascii-emoji`, workflow filename `ci.yml` and GitHub environment `crates-io`. The environment accepts only `v*` tags. No stored crates.io token is needed.
+The crates.io publisher must match repository `avikola/ascii-emoji`, workflow filename `release.yml` and GitHub environment `crates-io`. The environment accepts only `v*` tags. No stored crates.io token is needed.
 
 If only the registry job fails, check whether the version appeared on crates.io before retrying. If it is absent, correct the failure and re-run failed jobs on the original tag run. Leave the existing GitHub release and tag in place.
