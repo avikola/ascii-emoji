@@ -1,0 +1,43 @@
+name: Release preparation
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release-preparation
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-preparation:
+    if: github.repository == 'avikola/ascii-emoji'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5.0.3
+        id: release
+        with:
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+
+  distribute:
+    needs: release-preparation
+    if: needs.release-preparation.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # Tags created by GITHUB_TOKEN do not trigger push workflows.
+      - name: Run distribution on the released tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-preparation.outputs.tag }}
+        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"

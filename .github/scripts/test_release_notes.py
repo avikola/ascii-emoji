@@ -1,9 +1,19 @@
+import json
+import tomllib
 import unittest
+from pathlib import Path
 
 from release_notes import release_notes
 
 
 class ReleaseNotesTests(unittest.TestCase):
+    def test_repository_version_has_release_notes(self):
+        root = Path(__file__).resolve().parents[2]
+        version = json.loads((root / ".github/.release-please-manifest.json").read_text(encoding="utf-8"))["."]
+        cargo = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+        changes = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertTrue(release_notes(f"v{version}", cargo["package"]["version"], changes))
+
     def test_only_the_tagged_section_is_included(self):
         changes = """# Changelog
 ## Unreleased
@@ -25,6 +35,13 @@ class ReleaseNotesTests(unittest.TestCase):
             "### Added\n- Rotate 🔥\n\n### Fixed\n- Resize",
         )
         self.assertEqual(release_notes("v0.1.0", "0.1.0", changes), "- First release")
+
+    def test_release_please_heading(self):
+        entry = "## [0.1.1](https://github.com/avikola/ascii-emoji/compare/v0.1.0...v0.1.1) (2026-12-15)\n\n### Bug Fixes\n\n* Fix timing\n"
+        self.assertEqual(release_notes("v0.1.1", "0.1.1", entry), "### Bug Fixes\n\n* Fix timing")
+        for invalid in [entry + entry, entry.replace("15)", "15"), entry.replace("12-15", "02-30")]:
+            with self.assertRaises(ValueError):
+                release_notes("v0.1.1", "0.1.1", invalid)
 
     def test_invalid_inputs_stop_publication(self):
         entry = "## [0.1.0] - 2026-04-10\n- First release\n"
