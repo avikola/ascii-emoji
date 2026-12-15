@@ -23,7 +23,6 @@ fn invalid_input_fails_cleanly() {
         vec!["💀x"],
         vec!["abc"],
         vec!["🔥", "--density", "extreme"],
-        vec!["🔥", "--density", "medium", "--width", "36"],
         vec!["🔥", "--symbols", "12"],
         vec!["🔥", "--symbols", "25", "--shades", "five"],
         vec!["🔥", "--contrast", "NaN"],
@@ -70,6 +69,7 @@ fn handoff_is_edge_on_and_wraps_in_both_directions() {
             flat,
             shading: Shading::Textured,
             contrast: 1.35,
+            ..Style::default()
         };
         for i in -3_i32..=3 {
             let at = |step: f32| sequence(&meshes, PI * step, 44, 22, style).cells;
@@ -125,18 +125,22 @@ fn grid_and_palette_are_independent() {
         assert!(output.status.success(), "{args:?}");
         String::from_utf8(output.stdout).unwrap()
     };
-    for (density, width) in [("sparse", 24), ("low", 30), ("medium", 36), ("high", 44)] {
-        for (symbols, shades) in [
-            ("3", "three"),
-            ("5", "five"),
-            ("11", "full"),
-            ("25", "textured"),
-        ] {
-            let actual = frame(&["--density", density, "--symbols", symbols]);
-            assert_eq!(actual.lines().count(), width / 2);
+    for (variation, alias) in [
+        ("3", "three"),
+        ("5", "five"),
+        ("11", "full"),
+        ("25", "textured"),
+    ] {
+        let mut previous = 0;
+        for density in ["sparse", "low", "medium", "high"] {
+            let actual = frame(&["--density", density, "--variation", variation]);
+            assert_eq!(actual.lines().count(), 40);
+            let count = actual.bytes().filter(|b| !b.is_ascii_whitespace()).count();
+            assert!(count > previous);
+            previous = count;
             assert_eq!(
                 actual,
-                frame(&["--width", &width.to_string(), "--shades", shades])
+                frame(&["--density", density, "--width", "80", "--shades", alias])
             );
         }
     }
@@ -186,4 +190,50 @@ fn export_supports_relative_paths_and_leaves_no_temp_files() {
     let decoder = WebPDecoder::new(std::io::Cursor::new(&nested_bytes)).unwrap();
     assert_eq!(decoder.dimensions(), (160, 160));
     assert_eq!(entries(&nested), vec![OsString::from("loop.webp")]);
+}
+
+#[test]
+fn bare_command_with_pipes_does_not_open_the_menu() {
+    let output = cli().output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(!output.stderr.contains(&0x1b));
+}
+
+#[test]
+fn mp4_preserves_sequence_timing_and_existing_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("loop.mp4");
+    let export = || {
+        cli()
+            .args([
+                "🔥💀💯",
+                "--width",
+                "13",
+                "--fps",
+                "4",
+                "--speed",
+                "4",
+                "--export",
+            ])
+            .arg(&path)
+            .output()
+            .unwrap()
+    };
+    let out = export();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bytes = std::fs::read(&path).unwrap();
+    let file =
+        mp4::Mp4Reader::read_header(std::io::Cursor::new(&bytes), bytes.len() as u64).unwrap();
+    let track = &file.tracks()[&1];
+    assert_eq!((track.width(), track.height()), (104, 112));
+    assert_eq!(track.sequence_parameter_set().unwrap()[1], 66);
+    assert_eq!(track.sample_count(), 8);
+    assert_eq!(track.duration().as_millis(), 1875);
+    assert!(!export().status.success());
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
 }

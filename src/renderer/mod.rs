@@ -4,10 +4,32 @@
 use crate::{Frame, Mesh};
 use glam::{Mat3, Vec2, Vec3};
 
+#[derive(Clone, Copy, Debug, PartialEq, clap::ValueEnum)]
+pub enum Density {
+    Sparse,
+    Low,
+    Medium,
+    High,
+}
+
+impl Density {
+    // A fixed ordered mask keeps the same cells across frames and density steps.
+    fn visible(self, x: usize, y: usize) -> bool {
+        const MASK: [[u8; 4]; 4] = [[0, 12, 4, 8], [9, 5, 13, 1], [6, 10, 2, 14], [15, 3, 11, 7]];
+        let threshold = match self {
+            Self::Sparse => 4,
+            Self::Low => 8,
+            Self::Medium => 12,
+            Self::High => 16,
+        };
+        MASK[y % 4][x % 4] < threshold
+    }
+}
+
 // Two columns and four rows of square samples per tall terminal cell.
 const SX: usize = 2;
 const SY: usize = 4;
-#[derive(Clone, Copy, Debug, Default, clap::ValueEnum)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, clap::ValueEnum)]
 pub enum Shading {
     #[value(name = "3", alias = "three")]
     Three,
@@ -18,6 +40,13 @@ pub enum Shading {
     Full,
     #[value(name = "25", alias = "textured")]
     Textured,
+}
+impl std::fmt::Display for Shading {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use clap::ValueEnum;
+        let value = self.to_possible_value().ok_or(std::fmt::Error)?;
+        f.write_str(value.get_name())
+    }
 }
 impl Shading {
     fn glyph(self, density: f32, x: usize, y: usize) -> u8 {
@@ -49,6 +78,7 @@ impl Shading {
 #[derive(Clone, Copy, Debug)]
 pub struct Style {
     pub shading: Shading,
+    pub density: Density,
     pub flat: bool,
     pub contrast: f32,
 }
@@ -56,6 +86,7 @@ impl Default for Style {
     fn default() -> Self {
         Self {
             shading: Shading::Full,
+            density: Density::High,
             flat: false,
             contrast: 1.,
         }
@@ -198,6 +229,9 @@ fn project(
     }
     for (y, row) in frame.cells.chunks_exact_mut(width).enumerate() {
         for (x, cell) in row.iter_mut().enumerate() {
+            if !style.density.visible(x, y) {
+                continue;
+            }
             let mut sum = 0.0;
             for dy in 0..SY {
                 let start = (y * SY + dy) * stride + x * SX;

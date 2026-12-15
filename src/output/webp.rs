@@ -1,95 +1,19 @@
 //! Looping WebP export. image-webp supplies the lossless image codec.
 //! The container wraps each complete image in a no-blend animation frame.
-use crate::{Frame, Mesh, renderer};
+use super::export::pixels;
+pub use super::export::{Paint, export};
+use crate::Frame;
 use anyhow::{Context, Result, ensure};
-use font8x8::{BASIC_FONTS, UnicodeFonts};
 use image_webp::{ColorType, WebPEncoder};
-use std::{
-    f64::consts::PI,
-    fs::File,
-    io::{BufWriter, Seek, SeekFrom, Write},
-    path::Path,
-};
-
-#[derive(Clone, Copy, Debug)]
-pub struct Paint {
-    pub ink: u8,
-    pub spacing: u8,
-}
-impl Paint {
-    fn cell(self) -> usize {
-        8 + 2 * usize::from(self.spacing)
-    }
-}
-fn pixels(frame: &Frame, paint: Paint) -> Vec<u8> {
-    let cell = paint.cell();
-    let pad = usize::from(paint.spacing);
-    let ink = paint.ink;
-    let stride = frame.width * cell;
-    let mut rgba = vec![0; stride * frame.height * cell * 2 * 4];
-    for (i, &byte) in frame.cells.iter().enumerate() {
-        if byte == b' ' {
-            continue;
-        }
-        let x = (i % frame.width) * cell + pad;
-        let y = (i / frame.width) * cell * 2 + pad * 2;
-        let glyph = BASIC_FONTS.get(byte as char).expect("ASCII glyph");
-        for (j, bits) in glyph.into_iter().enumerate() {
-            for k in 0..8 {
-                if bits & (1 << k) == 0 {
-                    continue;
-                }
-                for row in [2 * j, 2 * j + 1] {
-                    let p = 4 * ((y + row) * stride + x + k);
-                    rgba[p..p + 4].copy_from_slice(&[ink, ink, ink, 255]);
-                }
-            }
-        }
-    }
-    rgba
-}
-
+use std::io::{Seek, SeekFrom, Write};
 fn u24(n: u32) -> [u8; 3] {
     let [a, b, c, _] = n.to_le_bytes();
     [a, b, c]
 }
 
-fn animation(
-    out: impl Write + Seek,
-    meshes: &[Mesh],
-    cols: usize,
-    fps: u16,
-    speed: f32,
-    paint: Paint,
-    style: renderer::Style,
-) -> Result<()> {
-    let rows = cols.div_ceil(2);
-
-    ensure!(
-        !meshes.is_empty() && meshes.len() <= 64,
-        "expected 1 to 64 emoji"
-    );
-    let turns = if meshes.len() == 1 {
-        2
-    } else {
-        meshes.len() as u32
-    };
-    let duration = 2.5 * f64::from(turns) / f64::from(speed);
-    let count = (duration * f64::from(fps)).round().max(1.0) as u32;
-    let total_ms = duration * 1000.0;
-    let total_angle = PI * f64::from(turns);
-    let ms = |i: u32| (total_ms * f64::from(i) / f64::from(count)).round() as u32;
-    let frames = (0..count).map(|i| {
-        let progress = f64::from(i) / f64::from(count);
-        let frame = renderer::sequence(meshes, (total_angle * progress) as f32, cols, rows, style);
-        (0, frame, ms(i + 1) - ms(i))
-    });
-    strip(out, cols, rows, paint, frames)
-}
-
 // WebP RIFF files hold a 32-bit size starting at byte 8 (max 2^32 - 10),
 // so total file size cannot exceed 4 GiB minus 2 bytes.
-const MAX_RIFF_FILE_BYTES: u64 = (1 << 32) - 2;
+pub(super) const MAX_RIFF_FILE_BYTES: u64 = (1 << 32) - 2;
 const RIFF_HEADER_BYTES: u64 = 12;
 const VP8X_CHUNK_BYTES: u64 = 18;
 const ANIM_CHUNK_BYTES: u64 = 14;
@@ -135,11 +59,29 @@ pub fn strip(
 }
 
 fn strip_with_limit(
-    mut out: impl Write + Seek,
+    out: impl Write + Seek,
     cols: usize,
     rows: usize,
     paint: Paint,
     frames: impl IntoIterator<Item = (usize, Frame, u32)>,
+    max_file_bytes: u64,
+) -> Result<()> {
+    encode_frames(
+        out,
+        cols,
+        rows,
+        paint,
+        frames.into_iter().map(Ok),
+        max_file_bytes,
+    )
+}
+
+pub(super) fn encode_frames(
+    mut out: impl Write + Seek,
+    cols: usize,
+    rows: usize,
+    paint: Paint,
+    frames: impl IntoIterator<Item = Result<(usize, Frame, u32)>>,
     max_file_bytes: u64,
 ) -> Result<()> {
     ensure!(
@@ -158,7 +100,8 @@ fn strip_with_limit(
     let mut total_bytes = WEBP_HEADER_BYTES;
     let mut encoded = Vec::new();
     let mut first = true;
-    for (col, frame, delay) in frames {
+    for item in frames {
+        let (col, frame, delay) = item?;
         ensure!(
             frame.width > 0
                 && frame.width <= cols
@@ -208,120 +151,33 @@ fn strip_with_limit(
     Ok(())
 }
 
-fn ensure_destination_absent(path: &Path) -> Result<()> {
-    use std::io;
-    match std::fs::symlink_metadata(path) {
-        Ok(_) => Err(io::Error::from(io::ErrorKind::AlreadyExists)),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(err),
-    }
-    .with_context(|| format!("cannot create {}", path.display()))
-}
-
-fn destination_dir(path: &Path) -> Result<&Path> {
-    let bytes = path.as_os_str().as_encoded_bytes();
-    let ends_with_dir_marker = matches!(bytes.last(), None | Some(b'/'))
-        || bytes.ends_with(b"/.")
-        || (cfg!(windows) && (bytes.last() == Some(&b'\\') || bytes.ends_with(b"\\.")));
-    if ends_with_dir_marker || path.file_name().is_none() {
-        use std::io;
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "destination must name a file",
-        ))
-        .with_context(|| format!("cannot create {}", path.display()));
-    }
-    Ok(match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent,
-        _ => Path::new("."),
-    })
-}
-
-fn export_with(
-    path: &Path,
-    write: impl FnOnce(&mut BufWriter<&mut File>) -> Result<()>,
-) -> Result<()> {
-    ensure_destination_absent(path)?;
-    let dir = destination_dir(path)?;
-    // tempfile passes both names directly to Win32 during publication. Use
-    // a verbatim parent even when only the longer temporary name needs it.
-    #[cfg(windows)]
-    let dir = dir
-        .canonicalize()
-        .with_context(|| format!("cannot resolve {}", dir.display()))?;
-    #[cfg(windows)]
-    let path = &dir.join(path.file_name().context("missing export filename")?);
-    #[cfg(windows)]
-    let dir = dir.as_path();
-    let mut builder = tempfile::Builder::new();
-    builder.prefix(".ascii-emoji-").suffix(".tmp");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        // Match File::create_new and let the kernel apply the caller's umask.
-        builder.permissions(std::fs::Permissions::from_mode(0o666));
-    }
-    let mut temp = builder
-        .tempfile_in(dir)
-        .with_context(|| format!("cannot create temporary file in {}", dir.display()))?;
-    {
-        let mut writer = BufWriter::new(temp.as_file_mut());
-        write(&mut writer)?;
-        writer
-            .flush()
-            .with_context(|| format!("cannot write {}", path.display()))?;
-    }
-    temp.as_file()
-        .sync_all()
-        .with_context(|| format!("cannot sync {}", path.display()))?;
-    // The initial check avoids wasted encoding. Publication itself must also
-    // refuse to replace a destination created while the encoder was running.
-    temp.persist_noclobber(path)
-        .map_err(|err| err.error)
-        .with_context(|| format!("cannot create {}", path.display()))?;
-    Ok(())
-}
-
-#[cfg(test)]
-mod export_tests;
-
-pub fn export(
-    meshes: &[Mesh],
-    path: &Path,
-    width: usize,
-    fps: u16,
-    speed: f32,
-    paint: Paint,
-    style: renderer::Style,
-) -> Result<()> {
-    ensure!(
-        (12..=240).contains(&width) && (4..=60).contains(&fps) && (0.25..=4.).contains(&speed),
-        "invalid export dimensions or timing"
-    );
-    export_with(path, |out| {
-        animation(out, meshes, width, fps, speed, paint, style)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        output::export::{Animation, ExportFormat, encode_animation},
+        renderer,
+    };
     use std::io::Cursor;
     #[test]
     fn decode_animation() -> Result<()> {
         let mesh = crate::prepare("\u{1f525}", 0.45)?;
         let mut buf = Cursor::new(Vec::new());
-        animation(
+        encode_animation(
             &mut buf,
             &[mesh],
-            20,
-            4,
-            2.,
-            Paint {
-                ink: 255,
-                spacing: 0,
+            &Animation {
+                cols: 20,
+                fps: 4,
+                speed: 2.,
+                paint: Paint {
+                    ink: 255,
+                    spacing: 0,
+                },
+                style: renderer::Style::default(),
             },
-            renderer::Style::default(),
+            |_, _| Ok(()),
+            ExportFormat::Webp,
         )?;
         buf.set_position(0);
         let mut decoder = image_webp::WebPDecoder::new(buf)?;

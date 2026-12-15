@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 
-description = "Turn emoji and sequences into spinning 2D or 3D ASCII art in the terminal or animated WebP files."
+description = "Turn emoji and sequences into spinning 2D or 3D ASCII art in the terminal or export animated WebP and MP4 files."
 keywords = ["ascii-art", "emoji", "terminal", "animation", "graphics"]
 categories = ["command-line-utilities", "multimedia::images"]
 license = "MIT AND CC-BY-4.0"
@@ -26,3 +26,20 @@ font8x8 = "0.3"
 image-webp = "0.2"
 flate2 = "1"
 tempfile = { version = "3", default-features = false }
+
+[dependencies.rusty_h264-encoder]
+version = "0.17.4"
+default-features = false
+features = ["std", "global-alloc"]
+
+[dependencies.rusty_h264-common]
+version = "0.17.4"
+default-features = false
+features = ["std", "global-alloc"]
+
+[dependencies.mp4]
+version = "0.14"
+
+[target.'cfg(windows)'.dependencies]
+crossterm_winapi = "0.9.1"
+windows-sys = { version = "0.61", features = ["Win32_UI_Controls_Dialogs"] }

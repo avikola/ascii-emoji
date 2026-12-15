@@ -7,6 +7,23 @@ import tempfile
 from pathlib import Path
 
 
+# These published crates omit the workspace LICENSE. Keep the upstream
+# copies pinned to the revision recorded in each crate's .cargo_vcs_info.json.
+WORKSPACE_LICENSES = {
+    "rusty_alloc": "5aa803d60cf7a3e58b093bcec8643b687dd4e3d6",
+    "rusty_h264": "d4b6c952d30fef0838c3d28355f58bf419eef7ed",
+}
+
+
+def workspace_license(dep, source):
+    for repo, revision in WORKSPACE_LICENSES.items():
+        if dep["repository"] == f"https://github.com/remade-with-rust/{repo}":
+            vcs = json.loads((source / ".cargo_vcs_info.json").read_bytes())
+            if vcs["git"]["sha1"] == revision:
+                return Path(__file__).parents[1] / "licenses" / repo / "LICENSE"
+    return None
+
+
 def package():
     host = subprocess.check_output(["rustc", "+stable", "-vV"], text=True)
     target = next(line.removeprefix("host: ") for line in host.splitlines() if line.startswith("host: "))
@@ -46,7 +63,11 @@ def package():
                     else:
                         shutil.copyfile(file, notices / file.name)
             if not notices.exists():
-                raise RuntimeError(f"Missing license files for {dep['id']}")
+                license_file = workspace_license(dep, source)
+                if license_file is None:
+                    raise RuntimeError(f"Missing license files for {dep['id']}")
+                notices.mkdir(parents=True)
+                shutil.copyfile(license_file, notices / "LICENSE")
 
         archive = shutil.make_archive(str(output / name), "zip" if windows else "gztar", tmp, name)
         extracted = Path(tmp) / "extracted"

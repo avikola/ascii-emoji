@@ -1,6 +1,6 @@
 <h1 align="center">ascii-emoji</h1>
 
-<p align="center">Turn emoji into spinning 2D or 3D ASCII art in your terminal, or export a looping WebP.</p>
+<p align="center">Turn emoji into spinning 2D or 3D ASCII art in your terminal, or export a looping WebP or MP4 video.</p>
 
 <p align="center">
   <a href="https://github.com/avikola/ascii-emoji/actions/workflows/ci.yml"><img src="https://github.com/avikola/ascii-emoji/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build and test status"></a>
@@ -20,7 +20,7 @@
 
 ### Download and run
 
-Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/releases/tag/v0.1.0). No Rust installation is needed.
+Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/releases/tag/v0.1.0). Each download includes 4,009 Twemoji designs and runs offline without Rust.
 
 | Download | Command to run |
 |---|---|
@@ -28,13 +28,7 @@ Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/r
 | [macOS Apple Silicon (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-aarch64-apple-darwin.tar.gz) | `./ascii-emoji '🔥'` |
 | [Linux x64 with glibc (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) | `./ascii-emoji '🔥'` |
 
-1. Extract the download and open the folder containing the executable.
-2. Open a terminal in that folder. On Windows 11, right-click an empty area and choose **Open in Terminal** with PowerShell.
-3. Paste the command for your system and press **Enter**. Replace 🔥 with any emoji or sequence you like.
-
-Press **Space** to pause and **q** to quit. The renderer runs offline with 4,009 bundled Twemoji designs.
-
-See [GitHub Releases](https://github.com/avikola/ascii-emoji/releases/latest) for the latest downloads and SHA-256 checksums. To use the examples below from any folder, put the executable on your `PATH`.
+Extract the archive and run the command from that folder. [Release checksums](https://github.com/avikola/ascii-emoji/releases/latest)
 
 ### Install with Cargo
 
@@ -45,42 +39,85 @@ cargo install --locked ascii-emoji
 ascii-emoji '🔥'
 ```
 
+### Interactive preview (from source)
+
+Run `cargo run --release --locked` or launch the built executable without arguments.
+
+#### Main menu
+
+| Key | Action |
+| --- | --- |
+| ↑ / ↓ | Select a row |
+| ← / → | Change the selected setting |
+| Enter | Edit the emoji or activate the selected row |
+| Space | Pause or resume |
+| F | Open fullscreen |
+| E | Open export |
+| Q / Esc | Quit |
+
+#### Fullscreen
+
+| Key | Action |
+| --- | --- |
+| ← / → | Pause and step 10° backward or forward |
+| Space | Pause or resume |
+| Esc / F / Enter / Q | Return to the main menu |
+
+#### Export
+
+| Key | Action |
+| --- | --- |
+| ↑ / ↓ | Select a row |
+| ← / → | Change format or text color |
+| Enter on **File** | Edit the filename or path |
+| B | Open Save As (Windows) |
+| S | Save WebP or MP4 without overwriting existing files |
+| Esc | Cancel a save or return to the main menu |
+
+#### Editing emoji or filenames
+
+| Key | Action |
+| --- | --- |
+| Enter | Apply |
+| Ctrl+U | Clear the field |
+| Esc | Discard changes |
+
 ## Examples
 
 | Flat spin | Rounded relief | Continuous sequence |
 | :---: | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/flat-dark.webp"><img src="assets/previews/flat-light.webp" width="200" alt="A flat ringed planet turns edge-on and disappears"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/relief-dark.webp"><img src="assets/previews/relief-light.webp" width="200" alt="The same planet stays visible from the side in 3D"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/cycle-dark.webp"><img src="assets/previews/cycle-light.webp" width="200" alt="A crescent moon, star and sun swap places at each half-turn"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/flat-dark.webp"><img src="assets/previews/flat-light.webp" width="200" alt="A flat flame turns edge-on and disappears"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/relief-dark.webp"><img src="assets/previews/relief-light.webp" width="200" alt="The same flame stays visible from the side in 3D"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/cycle-dark.webp"><img src="assets/previews/cycle-light.webp" width="200" alt="A crescent moon, star and sun swap places at each half-turn"></picture> |
 | `--mode 2d` | `--mode 3d` | `'🌙⭐☀️'` |
 
 ```sh
-ascii-emoji '🪐' --mode 2d --width 32 --fps 20 --speed 1.25
-ascii-emoji '🪐' --mode 3d --width 32 --fps 20 --speed 1.25
+ascii-emoji '🔥' --mode 2d --width 32 --fps 20 --speed 1.25
+ascii-emoji '🔥' --mode 3d --width 32 --fps 20 --speed 1.25
 ascii-emoji '🌙⭐☀️' --width 32 --fps 20 --speed 1.25
 ```
 
 A single emoji defaults to **3D**. A sequence defaults to **2D** and switches to the next emoji at each half-turn, when the image is edge-on. Use `--mode 3d` on a sequence to make the depth taper away just before each swap.
 
 <details>
-<summary><strong>Compare density, symbols and contrast</strong></summary>
+<summary><strong>Compare density, variation and contrast</strong></summary>
 
 Each variation changes one setting from the starting point at the top left. The stills use the first frame of the 3D render.
 
 | Starting point | Fewer cells |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/base-dark.webp"><img src="assets/previews/base-light.webp" width="190" alt="Ghost on a 36 by 18 grid with 11 symbols"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/sparse-dark.webp"><img src="assets/previews/sparse-light.webp" width="190" alt="Ghost on a 24 by 12 grid with larger characters"></picture> |
-| `--density medium` | `--density sparse` |
-| **Fewer symbols** | **Higher contrast** |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/symbols-dark.webp"><img src="assets/previews/symbols-light.webp" width="190" alt="Ghost drawn with only dots, plus signs and hashes"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/contrast-dark.webp"><img src="assets/previews/contrast-light.webp" width="190" alt="Ghost with stronger separation between light and dark areas"></picture> |
-| `--symbols 3` | `--contrast 1.6` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/base-dark.webp"><img src="assets/previews/base-light.webp" width="190" alt="Flame on a 44 by 22 grid with 11 symbols"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/sparse-dark.webp"><img src="assets/previews/sparse-light.webp" width="190" alt="Flame on a 44 by 22 grid with fewer characters"></picture> |
+| `--width 44 --density medium` | `--width 44 --density sparse` |
+| **Less variation** | **Higher contrast** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/symbols-dark.webp"><img src="assets/previews/symbols-light.webp" width="190" alt="Flame drawn with only dots, plus signs and hashes"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/contrast-dark.webp"><img src="assets/previews/contrast-light.webp" width="190" alt="Flame with stronger separation between light and dark areas"></picture> |
+| `--variation 3` | `--contrast 1.6` |
 
 ```sh
-ascii-emoji '👻' --density medium --static
-ascii-emoji '👻' --density sparse --static
-ascii-emoji '👻' --density medium --symbols 3 --static
-ascii-emoji '👻' --density medium --contrast 1.6 --static
+ascii-emoji '🔥' --width 44 --density medium --static
+ascii-emoji '🔥' --width 44 --density sparse --static
+ascii-emoji '🔥' --width 44 --density medium --variation 3 --static
+ascii-emoji '🔥' --width 44 --density medium --contrast 1.6 --static
 ```
 
-**Density** sets the number of cells. **Symbols** sets how many different characters can fill them. **Contrast** adjusts brightness before the renderer chooses a character. Terminal fonts vary, so the same symbols can look heavier or lighter.
+**Density** changes how many cells are filled at a fixed size. **Variation** sets how many different characters can fill them. **Contrast** adjusts brightness before the renderer chooses a character. Terminal fonts vary, so the same symbols can look heavier or lighter.
 
 </details>
 
@@ -92,7 +129,7 @@ ascii-emoji [OPTIONS] <EMOJI>...
 
 Pass 1–64 emoji together or separated by spaces. Flags, skin tone variants and joined emoji such as 👩🏾‍💻 count as one each. In a terminal, the grid shrinks to fit the window. Piping or redirecting the output prints one frame without terminal controls.
 
-### Keyboard controls
+### CLI playback controls
 
 | Key | Action |
 | --- | --- |
@@ -102,7 +139,7 @@ Pass 1–64 emoji together or separated by spaces. Flags, skin tone variants and
 | r | Reset orientation and speed |
 | q / Esc / Ctrl+C | Quit |
 
-### Export a WebP
+### Export WebP or MP4
 
 Both versions below have transparent backgrounds. Choose the theme of the page where the animation will appear. Use a new filename for each export.
 
@@ -111,22 +148,28 @@ ascii-emoji '🌙⭐☀️' --theme dark --export sky-dark.webp
 ascii-emoji '🌙⭐☀️' --theme light --export sky-light.webp
 ```
 
+For video, use a `.mp4` filename. The built-in H.264 encoder needs no additional software. The video plays one cycle with white text on black by default. Use `--theme light` for black text on white.
+
+```sh
+ascii-emoji '🔥💀💯😭👀' --width 44 --density medium --variation 25 --export spin.mp4
+```
+
 ### Options
 
 | Option | Default | Values and behavior |
 | --- | --- | --- |
 | `--mode` | auto | `2d` or `3d` |
-| `--density` | unset | `sparse` 24 × 12, `low` 30 × 15, `medium` 36 × 18, `high` 44 × 22 |
-| `-w`, `--width` | 80 | 12–240 columns. Choose this or `--density` |
-| `--symbols` | 11 | 3, 5, 11 or 25 characters. Also accepts `--shades` |
+| `--density` | high | sparse, low, medium and high retain roughly 25%, 50%, 75% and 100% of characters |
+| `-w`, `--width` | 80 | 12–240 columns, independent of density |
+| `--variation` | 11 | 3, 5, 11 or 25 characters. Also accepts `--symbols` and `--shades` |
 | `--contrast` | 1 | 0.25–3 |
 | `--depth` | 0.45 | 3D relief depth, 0.05–1 |
 | `--speed` | 1 | 0.25–4×. At 1× a full turn takes 5 seconds |
 | `--fps` | 24 | 4–60 frames per second |
 | `--static` | off | Print the first face and exit. Incompatible with `--export` |
-| `-e`, `--export` | off | Write a looping animation to a new `.webp` file |
+| `-e`, `--export` | off | Write a new `.webp` loop or `.mp4` video |
 | `--theme` | dark | Export white characters for `dark` or black for `light` |
-| `--spacing` | 0 | Export padding, 0–3 pixels per side. Vertical padding doubles to preserve proportions |
+| `--spacing` | 0 | CLI-only glyph padding, 0–3 pixels per side. Increases image dimensions |
 
 ## How it works
 
