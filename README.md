@@ -86,12 +86,12 @@ Run `cargo run --release --locked` or launch the built executable without argume
 
 | Flat spin | Rounded relief | Continuous sequence |
 | :---: | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/flat-dark.webp"><img src="assets/previews/flat-light.webp" width="200" alt="A flat ringed planet turns edge-on and disappears"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/relief-dark.webp"><img src="assets/previews/relief-light.webp" width="200" alt="The same planet stays visible from the side in 3D"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/cycle-dark.webp"><img src="assets/previews/cycle-light.webp" width="200" alt="A crescent moon, star and sun swap places at each half-turn"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/flat-dark.webp"><img src="assets/previews/flat-light.webp" width="200" alt="A flat flame turns edge-on and disappears"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/relief-dark.webp"><img src="assets/previews/relief-light.webp" width="200" alt="The same flame stays visible from the side in 3D"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/cycle-dark.webp"><img src="assets/previews/cycle-light.webp" width="200" alt="A crescent moon, star and sun swap places at each half-turn"></picture> |
 | `--mode 2d` | `--mode 3d` | `'🌙⭐☀️'` |
 
 ```sh
-ascii-emoji '🪐' --mode 2d --width 32 --fps 20 --speed 1.25
-ascii-emoji '🪐' --mode 3d --width 32 --fps 20 --speed 1.25
+ascii-emoji '🔥' --mode 2d --width 32 --fps 20 --speed 1.25
+ascii-emoji '🔥' --mode 3d --width 32 --fps 20 --speed 1.25
 ascii-emoji '🌙⭐☀️' --width 32 --fps 20 --speed 1.25
 ```
 
@@ -104,17 +104,17 @@ Each variation changes one setting from the starting point at the top left. The 
 
 | Starting point | Fewer cells |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/base-dark.webp"><img src="assets/previews/base-light.webp" width="190" alt="Ghost on a 44 by 22 grid with 11 symbols"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/sparse-dark.webp"><img src="assets/previews/sparse-light.webp" width="190" alt="Ghost on a 44 by 22 grid with fewer characters"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/base-dark.webp"><img src="assets/previews/base-light.webp" width="190" alt="Flame on a 44 by 22 grid with 11 symbols"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/sparse-dark.webp"><img src="assets/previews/sparse-light.webp" width="190" alt="Flame on a 44 by 22 grid with fewer characters"></picture> |
 | `--width 44 --density medium` | `--width 44 --density sparse` |
-| **Fewer symbols** | **Higher contrast** |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/symbols-dark.webp"><img src="assets/previews/symbols-light.webp" width="190" alt="Ghost drawn with only dots, plus signs and hashes"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/contrast-dark.webp"><img src="assets/previews/contrast-light.webp" width="190" alt="Ghost with stronger separation between light and dark areas"></picture> |
+| **Less variation** | **Higher contrast** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/symbols-dark.webp"><img src="assets/previews/symbols-light.webp" width="190" alt="Flame drawn with only dots, plus signs and hashes"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/contrast-dark.webp"><img src="assets/previews/contrast-light.webp" width="190" alt="Flame with stronger separation between light and dark areas"></picture> |
 | `--variation 3` | `--contrast 1.6` |
 
 ```sh
-ascii-emoji '👻' --width 44 --density medium --static
-ascii-emoji '👻' --width 44 --density sparse --static
-ascii-emoji '👻' --width 44 --density medium --variation 3 --static
-ascii-emoji '👻' --width 44 --density medium --contrast 1.6 --static
+ascii-emoji '🔥' --width 44 --density medium --static
+ascii-emoji '🔥' --width 44 --density sparse --static
+ascii-emoji '🔥' --width 44 --density medium --variation 3 --static
+ascii-emoji '🔥' --width 44 --density medium --contrast 1.6 --static
 ```
 
 **Density** changes how many cells are filled at a fixed size. **Variation** sets how many different characters can fill them. **Contrast** adjusts brightness before the renderer chooses a character. Terminal fonts vary, so the same symbols can look heavier or lighter.

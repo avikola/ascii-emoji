@@ -10,18 +10,17 @@ use std::{fs, io::Cursor, path::Path};
 fn main() -> Result<()> {
     let dir = Path::new("assets/previews");
     fs::create_dir_all(dir)?;
-    let planet = [prepare("🪐", 0.45)?];
+    let fire = [prepare("🔥", 0.45)?];
     let sky = [
         prepare("🌙", 0.45)?,
         prepare("⭐", 0.45)?,
         prepare("☀️", 0.45)?,
     ];
-    let ghost = prepare("👻", 0.45)?;
     for (theme, ink) in [("dark", 255), ("light", 0)] {
         let paint = Paint { ink, spacing: 0 };
         for (name, meshes, flat) in [
-            ("flat", planet.as_slice(), true),
-            ("relief", planet.as_slice(), false),
+            ("flat", fire.as_slice(), true),
+            ("relief", fire.as_slice(), false),
             ("cycle", sky.as_slice(), true),
         ] {
             let style = Style {
@@ -52,7 +51,7 @@ fn main() -> Result<()> {
                 contrast,
                 flat: false,
             };
-            let frame = renderer::styled(&ghost, 0., w, w / 2, style);
+            let frame = renderer::styled(&fire[0], 0., w, w / 2, style);
             let mut out = Cursor::new(Vec::new());
             webp::strip(&mut out, w, w / 2, paint, [(0, frame, 1000)])?;
             fs::write(dir.join(format!("{name}-{theme}.webp")), out.into_inner())?;
