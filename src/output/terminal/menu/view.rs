@@ -182,10 +182,9 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
             } else {
                 "Live"
             };
-            let a = m.animation();
-            let px = a.cols * (8 + 2 * usize::from(m.spacing));
             let info = if m.page == Page::Export {
-                format!("{px} x {px} px")
+                let (width, height) = m.animation().dimensions();
+                format!("{width} x {height} px")
             } else {
                 format!("{state}   {frame_w} x {frame_h}")
             };
@@ -245,9 +244,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
                     Print("_")
                 )?;
             } else if m.page == Page::Export {
-                let path = std::env::current_dir()
-                    .unwrap_or_default()
-                    .join(&m.filename);
+                let path = m.export_path()?;
                 let folder = path.parent().unwrap_or(&path);
                 queue!(
                     buf,

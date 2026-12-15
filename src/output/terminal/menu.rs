@@ -16,6 +16,7 @@ use crossterm::{
 use std::{
     f32::consts::PI,
     io,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 use unicode_segmentation::UnicodeSegmentation;
@@ -204,7 +205,16 @@ impl Menu {
             self.angle = 0.;
         } else {
             ensure!(!text.is_empty(), "Enter a filename");
-            self.filename = if text.to_ascii_lowercase().ends_with(".webp") {
+            let path = Path::new(text);
+            self.filename = if path.is_dir() {
+                Self::available_filename(path)?
+            } else if text.ends_with(std::path::is_separator)
+                || path.file_name().is_none()
+                || text.ends_with("/.")
+                || (cfg!(windows) && text.ends_with("\\."))
+            {
+                anyhow::bail!("Choose an existing folder")
+            } else if text.to_ascii_lowercase().ends_with(".webp") {
                 text.into()
             } else {
                 format!("{text}.webp")
@@ -215,26 +225,42 @@ impl Menu {
         Ok(())
     }
 
+    fn available_filename(folder: &Path) -> Result<String> {
+        for n in 1..=9999 {
+            let name = if n == 1 {
+                "ascii-emoji.webp".to_owned()
+            } else {
+                format!("ascii-emoji-{n}.webp")
+            };
+            let candidate = folder.join(name);
+            match candidate.symlink_metadata() {
+                Ok(_) => continue,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                    return Ok(candidate.to_string_lossy().into_owned());
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        anyhow::bail!("Choose a different filename")
+    }
+    fn export_path(&self) -> io::Result<PathBuf> {
+        Ok(std::env::current_dir()?.join(&self.filename))
+    }
     fn open_export(&mut self) {
         self.page = Page::Export;
         self.selected = 0;
-        self.filename = "ascii-emoji.webp".into();
-        for n in 2..=9999 {
-            if !std::path::Path::new(&self.filename).exists() {
-                break;
-            }
-            self.filename = format!("ascii-emoji-{n}.webp");
-        }
+        self.filename = Self::available_filename(Path::new("")).unwrap_or_else(|e| {
+            self.message = e.to_string();
+            "ascii-emoji.webp".into()
+        });
     }
-
     fn back(&mut self) {
         self.page = Page::Main;
         self.selected = 0;
     }
 
     fn save(&mut self) -> Result<()> {
-        let path = std::env::current_dir()?.join(&self.filename);
-        ensure!(!path.try_exists()?, "File exists. Choose another name.");
+        let path = self.export_path()?;
         let mut last = None;
         self.animation().save(&self.meshes, &path, |done, total| {
             let percent = done * 100 / total;

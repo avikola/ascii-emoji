@@ -63,6 +63,11 @@ pub(super) struct Animation {
 }
 
 impl Animation {
+    pub(super) fn dimensions(&self) -> (usize, usize) {
+        let cell = self.paint.cell();
+        (self.cols * cell, self.cols.div_ceil(2) * 2 * cell)
+    }
+
     pub(super) fn save(
         &self,
         meshes: &[Mesh],

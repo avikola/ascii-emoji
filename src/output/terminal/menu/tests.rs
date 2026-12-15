@@ -86,3 +86,21 @@ fn canceled_export_is_retryable() -> Result<()> {
     assert!(m.page != Page::Export);
     Ok(())
 }
+
+#[test]
+fn folder_uses_available_filename() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    std::fs::write(dir.path().join("ascii-emoji.webp"), b"original")?;
+    let mut m = Menu::new()?;
+    m.open_export();
+    for suffix in ["", "/"] {
+        press(&mut m, Enter)?;
+        m.input(&format!("{}{suffix}", dir.path().display()));
+        press(&mut m, Enter)?;
+        assert_eq!(m.export_path()?, dir.path().join("ascii-emoji-2.webp"));
+    }
+    press(&mut m, Enter)?;
+    m.input(&format!("{}/missing/", dir.path().display()));
+    assert!(press(&mut m, Enter).is_err());
+    Ok(())
+}
