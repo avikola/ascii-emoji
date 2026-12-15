@@ -138,9 +138,20 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
         }
         return flush(&buf);
     }
-    let side = m.page != Page::Fullscreen && w >= 64;
-    let banner = if m.page == Page::Fullscreen { 0 } else { 2 };
-    let footer = if m.page == Page::Fullscreen { 1 } else { 3 };
+    let (side, banner, footer, desired, heading) = match m.page {
+        Page::Fullscreen => (false, 0, 1, 240, None),
+        Page::Main | Page::Export => (
+            w >= 64,
+            2,
+            3,
+            m.animation().cols as u16,
+            Some(if m.page == Page::Main {
+                "ascii-emoji"
+            } else {
+                "Export"
+            }),
+        ),
+    };
     let available = rows - banner - footer;
     let list = m.rows();
     let list_height = if m.page == Page::Fullscreen {
@@ -155,11 +166,6 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
         available
     } else {
         available - list_height
-    };
-    let desired = if m.page == Page::Fullscreen {
-        240
-    } else {
-        m.animation().cols as u16
     };
     let frame_w = desired.min(area_w).min(area_h.saturating_mul(2)) & !1;
     let frame_h = frame_w / 2;
@@ -199,12 +205,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
         }
     }
     if dirty {
-        if m.page != Page::Fullscreen {
-            let heading = if m.page == Page::Export {
-                "Export"
-            } else {
-                "ascii-emoji"
-            };
+        if let Some(heading) = heading {
             let state = if m.edit.is_some() {
                 "Editing"
             } else if m.paused {

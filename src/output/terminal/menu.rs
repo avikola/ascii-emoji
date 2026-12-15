@@ -138,10 +138,9 @@ impl Menu {
     }
 
     fn rows(&self) -> &'static [Row] {
-        if self.page == Page::Export {
-            SAVE
-        } else {
-            MAIN
+        match self.page {
+            Page::Main | Page::Fullscreen => MAIN,
+            Page::Export => SAVE,
         }
     }
 
