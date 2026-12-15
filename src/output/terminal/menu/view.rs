@@ -81,9 +81,9 @@ impl Menu {
             }
             let short = clip(&value, space.saturating_sub(3), tail);
             return if tail {
-                format!("File  ...{short}")
+                format!("{name:<width$}...{short}")
             } else {
-                format!("Emoji     {short}...")
+                format!("{name:<width$}{short}...")
             };
         }
         format!("{name:<10}< {value} >")

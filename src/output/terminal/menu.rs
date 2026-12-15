@@ -209,31 +209,35 @@ impl Menu {
 
     fn apply(&mut self) -> Result<()> {
         let text = self.edit.as_deref().unwrap_or_default().trim();
-        if self.row() == Emoji {
-            let meshes = prepare_sequence([text], 0.45)?;
-            if (self.meshes.len() == 1) != (meshes.len() == 1) {
-                self.flat = meshes.len() > 1;
+        match self.row() {
+            Emoji => {
+                let meshes = prepare_sequence([text], 0.45)?;
+                if (self.meshes.len() == 1) != (meshes.len() == 1) {
+                    self.flat = meshes.len() > 1;
+                }
+                self.meshes = meshes;
+                self.emoji = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                self.angle = 0.;
             }
-            self.meshes = meshes;
-            self.emoji = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            self.angle = 0.;
-        } else {
-            ensure!(!text.is_empty(), "Enter a filename");
-            let path = Path::new(text);
-            self.filename = if path.is_dir() {
-                self.available_filename(path)?
-            } else if !webp::names_file(path) {
-                anyhow::bail!("Choose an existing folder")
-            } else if let Some(ext) = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .filter(|e| e.eq_ignore_ascii_case("mp4") || e.eq_ignore_ascii_case("webp"))
-            {
-                self.video = ext.eq_ignore_ascii_case("mp4");
-                text.into()
-            } else {
-                format!("{text}.{}", self.extension())
-            };
+            File => {
+                ensure!(!text.is_empty(), "Enter a filename");
+                let path = Path::new(text);
+                self.filename = if path.is_dir() {
+                    self.available_filename(path)?
+                } else if !webp::names_file(path) {
+                    anyhow::bail!("Choose an existing folder")
+                } else if let Some(ext) = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .filter(|e| e.eq_ignore_ascii_case("mp4") || e.eq_ignore_ascii_case("webp"))
+                {
+                    self.video = ext.eq_ignore_ascii_case("mp4");
+                    text.into()
+                } else {
+                    format!("{text}.{}", self.extension())
+                };
+            }
+            _ => anyhow::bail!("Select a text field"),
         }
         self.edit = None;
         self.message.clear();
