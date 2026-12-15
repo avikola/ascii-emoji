@@ -1,7 +1,7 @@
 use crate::{Mesh, renderer};
 use crossterm::{
     cursor::{Hide, MoveTo, Show},
-    event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
+    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
     execute, queue,
     style::Print,
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
@@ -15,6 +15,14 @@ use std::{
 mod menu;
 pub use menu::interactive;
 
+fn interrupt(k: KeyEvent) -> bool {
+    k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL)
+}
+
+const STEP_ANGLE: f32 = TAU / 36.;
+fn advance(angle: f32, count: usize, speed: f32, elapsed: Duration) -> f32 {
+    (angle + speed * TAU * elapsed.as_secs_f32() / 5.).rem_euclid(TAU * 0.5 * count.max(2) as f32)
+}
 struct Screen;
 impl Screen {
     fn enter() -> io::Result<Self> {
@@ -44,18 +52,13 @@ pub fn play(
     let mut last = Instant::now();
     let mut speed = initial_speed;
     let mut angle = 0.0;
-    let period = if meshes.len() == 1 {
-        TAU
-    } else {
-        TAU * 0.5 * meshes.len() as f32
-    };
     let mut paused = false;
     let mut dirty = true;
     let mut size = terminal::size()?;
     loop {
         let now = Instant::now();
         if !paused {
-            angle = (angle + speed * TAU * now.duration_since(last).as_secs_f32() / 5.) % period;
+            angle = advance(angle, meshes.len(), speed, now.duration_since(last));
         }
         last = now;
         if dirty || !paused {
@@ -91,14 +94,14 @@ pub fn play(
             Event::Key(k) if k.kind != KeyEventKind::Release => {
                 match k.code {
                     KeyCode::Char('q') | KeyCode::Esc => break,
-                    KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => break,
+                    _ if interrupt(k) => break,
                     KeyCode::Char(' ') => paused = !paused,
                     KeyCode::Left | KeyCode::Right => {
                         paused = true;
                         angle += if k.code == KeyCode::Left {
-                            -TAU / 36.
+                            -STEP_ANGLE
                         } else {
-                            TAU / 36.
+                            STEP_ANGLE
                         };
                         dirty = true;
                     }

@@ -1,7 +1,7 @@
 //! Interactive mode is entered only for a bare invocation on a terminal.
 mod view;
 
-use super::Screen;
+use super::{STEP_ANGLE, Screen, advance, interrupt};
 use crate::{
     Mesh,
     output::webp,
@@ -14,7 +14,6 @@ use crossterm::{
     terminal,
 };
 use std::{
-    f32::consts::PI,
     io,
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -331,9 +330,9 @@ impl Menu {
                 Left | Right => {
                     self.paused = true;
                     self.angle += if shortcut == Left {
-                        -PI / 18.
+                        -STEP_ANGLE
                     } else {
-                        PI / 18.
+                        STEP_ANGLE
                     };
                 }
                 _ => {}
@@ -380,10 +379,6 @@ impl Menu {
     }
 }
 
-fn interrupt(k: KeyEvent) -> bool {
-    k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL)
-}
-
 #[cfg(unix)]
 struct PasteGuard;
 #[cfg(unix)]
@@ -411,10 +406,12 @@ pub fn interactive() -> Result<()> {
         let now = Instant::now();
         let moving = !menu.paused && menu.edit.is_none();
         if moving {
-            let period = PI * menu.meshes.len().max(2) as f32;
-            menu.angle = (menu.angle
-                + now.duration_since(last).as_secs_f32() * menu.speed * 2. * PI / 5.)
-                .rem_euclid(period);
+            menu.angle = advance(
+                menu.angle,
+                menu.meshes.len(),
+                menu.speed,
+                now.duration_since(last),
+            );
         }
         last = now;
         if dirty || moving {
