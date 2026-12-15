@@ -45,7 +45,7 @@ fn settings_and_fullscreen_share_the_preview() -> Result<()> {
     assert!(!press(&mut m, Esc)?);
     assert!(m.page != Page::Fullscreen);
     m.reset();
-    assert_eq!(m.animation().cols, 36);
+    assert_eq!(m.animation().cols, 44);
     assert!(press(&mut m, Char('q'))?);
     Ok(())
 }
@@ -63,7 +63,8 @@ fn canceled_export_is_retryable() -> Result<()> {
     press(&mut m, Down)?;
     press(&mut m, Right)?;
     let a = m.animation();
-    assert_eq!((a.paint.ink, a.paint.spacing), (0, 1));
+    assert!(m.video);
+    assert_eq!((a.paint.ink, a.paint.spacing), (0, 0));
     let dir = tempfile::tempdir()?;
     let path = dir.path().join(&m.filename);
     let err = a
@@ -139,5 +140,20 @@ fn shortcuts_ignore_case_but_filename_preserves_it() -> Result<()> {
     assert_eq!(std::fs::read(&m.filename)?, b"existing");
     press(&mut m, Esc)?;
     assert!(press(&mut m, Char('Q'))?);
+    Ok(())
+}
+
+#[test]
+fn escape_discards_filename_edits_and_keeps_export_open() -> Result<()> {
+    let mut m = Menu::new()?;
+    m.open_export();
+    let original = m.filename.clone();
+    for input in ["", "new file"] {
+        press(&mut m, Enter)?;
+        m.input(input);
+        assert!(!press(&mut m, Esc)?);
+        assert!(m.page == Page::Export && m.edit.is_none());
+        assert_eq!(m.filename, original);
+    }
     Ok(())
 }

@@ -26,10 +26,10 @@ struct Args {
     /// One or more emoji, together or space-separated
     #[arg(required=true,num_args=1..)]
     emoji: Vec<String>,
-    /// Grid preset in columns (sparse 24, low 30, medium 36, high 44)
-    #[arg(long, value_enum, conflicts_with = "width")]
+    /// Character coverage at the chosen width (sparse, low, medium, high)
+    #[arg(long, value_enum)]
     density: Option<Density>,
-    /// Exact column limit instead of a preset (12–240, default 80)
+    /// Column limit (12–240, default 80)
     #[arg(short, long, value_parser=clap::value_parser!(u16).range(12..=240))]
     width: Option<u16>,
     /// Rotation rate multiplier (0.25 to 4, one turn in 5 seconds at 1)
@@ -41,8 +41,8 @@ struct Args {
     /// Frames per second
     #[arg(long,default_value_t=24,value_parser=clap::value_parser!(u16).range(4..=60))]
     fps: u16,
-    /// Write a looping transparent WebP to a new file
-    #[arg(short, long, value_name = "FILE.webp")]
+    /// Write a looping transparent WebP or one MP4 cycle to a new file
+    #[arg(short, long, value_name = "FILE")]
     export: Option<PathBuf>,
     /// Background of the destination page (export only)
     #[arg(long, value_enum, requires = "export")]
@@ -51,7 +51,7 @@ struct Args {
     #[arg(long, default_value_t = 1.)]
     contrast: f32,
     /// Number of distinct printable symbols available to the renderer
-    #[arg(long, visible_alias = "shades", value_enum, default_value = "11")]
+    #[arg(long="variation", visible_aliases = ["symbols","shades"], value_enum, default_value = "11")]
     symbols: renderer::Shading,
     /// Single emoji default to 3d, sequences to 2d
     #[arg(long,value_parser=["2d","3d"])]
@@ -80,15 +80,16 @@ fn main() -> Result<()> {
     let style = renderer::Style {
         contrast: a.contrast,
         shading: a.symbols,
+        density: a.density.unwrap_or(Density::High),
         flat: a.mode.as_deref().map_or(meshes.len() > 1, |m| m == "2d"),
     };
-    let columns = a.density.map(Density::columns).or(a.width).unwrap_or(80);
+    let columns = a.width.unwrap_or(80);
     let width = usize::from(columns);
     if let Some(path) = a.export {
         ensure!(
             path.extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("webp")),
-            "choose a .webp file"
+                .is_some_and(|e| e.eq_ignore_ascii_case("webp") || e.eq_ignore_ascii_case("mp4")),
+            "choose a .webp or .mp4 file"
         );
         let ink = match a.theme.unwrap_or(Theme::Dark) {
             Theme::Dark => 255,

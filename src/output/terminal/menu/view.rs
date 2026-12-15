@@ -42,7 +42,7 @@ impl Menu {
             Rotation => ("Rotation", if self.flat { "2D" } else { "3D" }.into()),
             Density => ("Density", format!("{:?}", self.density)),
             Symbols => (
-                "Symbols",
+                "Variation",
                 self.symbols
                     .to_possible_value()
                     .unwrap()
@@ -52,15 +52,24 @@ impl Menu {
             Contrast => ("Contrast", self.style().contrast.to_string()),
             Speed => ("Speed", format!("{}x", self.speed)),
             Fps => ("FPS", self.fps.to_string()),
-            File => ("File", self.filename.clone()),
-            Ink => ("Ink", if self.black { "Black" } else { "White" }.into()),
-            Spacing => ("Spacing", self.spacing.to_string()),
+            File => (
+                "File",
+                Path::new(&self.filename)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            Ink => ("Text", if self.black { "Black" } else { "White" }.into()),
+            Format => ("Format", if self.video { "MP4" } else { "WebP" }.into()),
+            #[cfg(windows)]
+            Browse => return "Browse...     B".into(),
             Preview => return "Fullscreen    F".into(),
-            Export => return "Export WebP   E".into(),
+            Export => return "Export        E".into(),
             Reset => return "Reset settings".into(),
             Quit => return "Quit          Q".into(),
-            Save => return "Save WebP     S".into(),
-            Back => return "Back        Esc".into(),
+            Save => return "Save          S".into(),
+            Back => return "Back".into(),
         };
         if row.is_text() {
             let tail = row == File;
@@ -82,9 +91,9 @@ impl Menu {
     fn hint(&self) -> &'static str {
         if self.edit.is_some() {
             return if self.row() == Emoji {
-                "Paste emoji   Enter apply   Esc cancel"
+                "Paste emoji"
             } else {
-                "Name or path   Enter apply   Esc cancel"
+                "Name or path"
             };
         }
         if self.page == Page::Fullscreen {
@@ -93,11 +102,16 @@ impl Menu {
         match self.row() {
             Emoji => "Enter to type or paste emoji",
             File => "Enter to change filename or folder",
+            Ink if self.video && self.black => "Black text on white",
+            Ink if self.video => "White text on black",
             Ink if self.black => "Black letters for a light background",
             Ink => "White letters for a dark background",
-            Spacing => "Padding around exported letters",
+            Format if self.video => "MP4 video with a solid background",
+            Format => "Looping WebP with a transparent background",
+            #[cfg(windows)]
+            Browse => "Choose a file and folder in Windows",
             Rotation => "2D flat   3D raised",
-            Density => "More columns add detail",
+            Density => "Fewer or more characters at the same size",
             Symbols => "Number of different ASCII characters",
             Contrast => "Higher values emphasize light and dark",
             Speed => "Rotation speed",
@@ -145,7 +159,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
     let desired = if m.page == Page::Fullscreen {
         240
     } else {
-        m.density.columns()
+        m.animation().cols as u16
     };
     let frame_w = desired.min(area_w).min(area_h.saturating_mul(2)) & !1;
     let frame_h = frame_w / 2;
@@ -157,6 +171,19 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
             frame_h.into(),
             m.style(),
         );
+        if m.page == Page::Export {
+            use crossterm::style::{Color, SetBackgroundColor, SetForegroundColor};
+            let (text, background) = if m.black {
+                (Color::Black, Color::White)
+            } else {
+                (Color::White, Color::Black)
+            };
+            queue!(
+                buf,
+                SetForegroundColor(text),
+                SetBackgroundColor(background)
+            )?;
+        }
         for (y, line) in frame.lines().enumerate() {
             queue!(
                 buf,
@@ -167,11 +194,14 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
                 Print(line)
             )?;
         }
+        if m.page == Page::Export {
+            queue!(buf, crossterm::style::ResetColor)?;
+        }
     }
     if dirty {
         if m.page != Page::Fullscreen {
             let heading = if m.page == Page::Export {
-                "Export WebP"
+                "Export"
             } else {
                 "ascii-emoji"
             };
@@ -266,7 +296,7 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
         let keys = if m.page == Page::Fullscreen {
             m.hint()
         } else if m.edit.is_some() {
-            "Esc cancel   Ctrl+U clear"
+            "Esc cancel   Enter apply   Ctrl+U clear"
         } else if m.page == Page::Export {
             "S save   Esc back   Arrows adjust"
         } else if w >= 75 {

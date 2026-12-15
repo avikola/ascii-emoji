@@ -37,12 +37,17 @@ fn main() -> Result<()> {
             fs::write(dir.join(format!("{name}-{theme}.webp")), out.into_inner())?;
         }
         for (name, w, shading, contrast) in [
-            ("sparse", 24, Shading::Full, 1.),
-            ("base", 36, Shading::Full, 1.),
-            ("symbols", 36, Shading::Three, 1.),
-            ("contrast", 36, Shading::Full, 1.6),
+            ("sparse", 44, Shading::Full, 1.),
+            ("base", 44, Shading::Full, 1.),
+            ("symbols", 44, Shading::Three, 1.),
+            ("contrast", 44, Shading::Full, 1.6),
         ] {
             let style = Style {
+                density: if name == "sparse" {
+                    ascii_emoji::renderer::Density::Sparse
+                } else {
+                    ascii_emoji::renderer::Density::Medium
+                },
                 shading,
                 contrast,
                 flat: false,

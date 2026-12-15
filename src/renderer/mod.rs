@@ -13,13 +13,16 @@ pub enum Density {
 }
 
 impl Density {
-    pub fn columns(self) -> u16 {
-        match self {
-            Self::Sparse => 24,
-            Self::Low => 30,
-            Self::Medium => 36,
-            Self::High => 44,
-        }
+    // A fixed ordered mask keeps the same cells across frames and density steps.
+    fn visible(self, x: usize, y: usize) -> bool {
+        const MASK: [[u8; 4]; 4] = [[0, 12, 4, 8], [9, 5, 13, 1], [6, 10, 2, 14], [15, 3, 11, 7]];
+        let threshold = match self {
+            Self::Sparse => 4,
+            Self::Low => 8,
+            Self::Medium => 12,
+            Self::High => 16,
+        };
+        MASK[y % 4][x % 4] < threshold
     }
 }
 
@@ -68,6 +71,7 @@ impl Shading {
 #[derive(Clone, Copy, Debug)]
 pub struct Style {
     pub shading: Shading,
+    pub density: Density,
     pub flat: bool,
     pub contrast: f32,
 }
@@ -75,6 +79,7 @@ impl Default for Style {
     fn default() -> Self {
         Self {
             shading: Shading::Full,
+            density: Density::High,
             flat: false,
             contrast: 1.,
         }
@@ -217,6 +222,9 @@ fn project(
     }
     for (y, row) in frame.cells.chunks_exact_mut(width).enumerate() {
         for (x, cell) in row.iter_mut().enumerate() {
+            if !style.density.visible(x, y) {
+                continue;
+            }
             let mut sum = 0.0;
             for dy in 0..SY {
                 let start = (y * SY + dy) * stride + x * SX;

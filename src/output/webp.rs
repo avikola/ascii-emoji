@@ -1,5 +1,6 @@
 //! Looping WebP export. image-webp supplies the lossless image codec.
 //! The container wraps each complete image in a no-blend animation frame.
+mod video;
 use crate::{Frame, Mesh, renderer};
 use anyhow::{Context, Result, ensure};
 use font8x8::{BASIC_FONTS, UnicodeFonts};
@@ -80,15 +81,21 @@ impl Animation {
                 && (0.25..=4.).contains(&self.speed),
             "invalid export dimensions or timing"
         );
-        export_with(path, |out| animation(out, meshes, self, progress))
+        let video = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4"));
+        export_with(path, |out| {
+            encode_animation(out, meshes, self, progress, video)
+        })
     }
 }
 
-fn animation(
+fn encode_animation(
     out: impl Write + Seek,
     meshes: &[Mesh],
     settings: &Animation,
     mut progress: impl FnMut(u32, u32) -> Result<()>,
+    video: bool,
 ) -> Result<()> {
     let Animation {
         cols,
@@ -119,7 +126,11 @@ fn animation(
         let frame = renderer::sequence(meshes, (total_angle * progress) as f32, cols, rows, style);
         Ok((0, frame, ms(i + 1) - ms(i)))
     });
-    encode_frames(out, cols, rows, paint, frames, MAX_RIFF_FILE_BYTES)?;
+    if video {
+        video::encode(out, settings, frames)?;
+    } else {
+        encode_frames(out, cols, rows, paint, frames, MAX_RIFF_FILE_BYTES)?;
+    }
     progress(count, count)
 }
 
@@ -367,7 +378,7 @@ mod tests {
     fn decode_animation() -> Result<()> {
         let mesh = crate::prepare("\u{1f525}", 0.45)?;
         let mut buf = Cursor::new(Vec::new());
-        animation(
+        encode_animation(
             &mut buf,
             &[mesh],
             &Animation {
@@ -381,6 +392,7 @@ mod tests {
                 style: renderer::Style::default(),
             },
             |_, _| Ok(()),
+            false,
         )?;
         buf.set_position(0);
         let mut decoder = image_webp::WebPDecoder::new(buf)?;

@@ -48,7 +48,9 @@ enum Row {
     Quit,
     File,
     Ink,
-    Spacing,
+    Format,
+    #[cfg(windows)]
+    Browse,
     Save,
     Back,
 }
@@ -64,7 +66,15 @@ impl Row {
 const MAIN: &[Row] = &[
     Emoji, Rotation, Density, Symbols, Contrast, Speed, Fps, Preview, Export, Reset, Quit,
 ];
-const SAVE: &[Row] = &[File, Ink, Spacing, Save, Back];
+const SAVE: &[Row] = &[
+    File,
+    Ink,
+    Format,
+    #[cfg(windows)]
+    Browse,
+    Save,
+    Back,
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -89,7 +99,7 @@ struct Menu {
     edit: Option<String>,
     filename: String,
     black: bool,
-    spacing: u8,
+    video: bool,
     message: String,
 }
 
@@ -115,7 +125,7 @@ impl Menu {
             edit: None,
             filename: String::new(),
             black: false,
-            spacing: 0,
+            video: false,
             message: String::new(),
         }
     }
@@ -143,25 +153,25 @@ impl Menu {
         Style {
             flat: self.flat,
             shading: self.symbols,
+            density: self.density,
             contrast: self.contrast_quarters as f32 / 4.,
         }
     }
 
     fn animation(&self) -> webp::Animation {
         webp::Animation {
-            cols: self.density.columns().into(),
+            cols: 44,
             fps: self.fps,
             speed: self.speed,
             paint: webp::Paint {
                 ink: if self.black { 0 } else { 255 },
-                spacing: self.spacing,
+                spacing: 0,
             },
             style: self.style(),
         }
     }
 
     fn adjust(&mut self, delta: isize) {
-        let step = |i: usize, n: usize| (i as isize + delta).rem_euclid(n as isize) as usize;
         match self.row() {
             Rotation => self.flat = !self.flat,
             Density => self.density = cycle(Grid::value_variants(), self.density, delta),
@@ -175,7 +185,13 @@ impl Menu {
             Speed => self.speed = cycle(&SPEEDS, self.speed, delta),
             Fps => self.fps = cycle(&RATES, self.fps, delta),
             Ink => self.black = !self.black,
-            Spacing => self.spacing = step(self.spacing.into(), 4) as u8,
+            Format => {
+                self.video = !self.video;
+                self.filename = Path::new(&self.filename)
+                    .with_extension(self.extension())
+                    .display()
+                    .to_string();
+            }
             _ => {}
         }
     }
@@ -207,17 +223,22 @@ impl Menu {
             ensure!(!text.is_empty(), "Enter a filename");
             let path = Path::new(text);
             self.filename = if path.is_dir() {
-                Self::available_filename(path)?
+                self.available_filename(path)?
             } else if text.ends_with(std::path::is_separator)
                 || path.file_name().is_none()
                 || text.ends_with("/.")
                 || (cfg!(windows) && text.ends_with("\\."))
             {
                 anyhow::bail!("Choose an existing folder")
-            } else if text.to_ascii_lowercase().ends_with(".webp") {
+            } else if let Some(ext) = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .filter(|e| e.eq_ignore_ascii_case("mp4") || e.eq_ignore_ascii_case("webp"))
+            {
+                self.video = ext.eq_ignore_ascii_case("mp4");
                 text.into()
             } else {
-                format!("{text}.webp")
+                format!("{text}.{}", self.extension())
             };
         }
         self.edit = None;
@@ -225,12 +246,15 @@ impl Menu {
         Ok(())
     }
 
-    fn available_filename(folder: &Path) -> Result<String> {
+    fn extension(&self) -> &'static str {
+        if self.video { "mp4" } else { "webp" }
+    }
+    fn available_filename(&self, folder: &Path) -> Result<String> {
         for n in 1..=9999 {
             let name = if n == 1 {
-                "ascii-emoji.webp".to_owned()
+                format!("ascii-emoji.{}", self.extension())
             } else {
-                format!("ascii-emoji-{n}.webp")
+                format!("ascii-emoji-{n}.{}", self.extension())
             };
             let candidate = folder.join(name);
             match candidate.symlink_metadata() {
@@ -249,9 +273,9 @@ impl Menu {
     fn open_export(&mut self) {
         self.page = Page::Export;
         self.selected = 0;
-        self.filename = Self::available_filename(Path::new("")).unwrap_or_else(|e| {
+        self.filename = self.available_filename(Path::new("")).unwrap_or_else(|e| {
             self.message = e.to_string();
-            "ascii-emoji.webp".into()
+            format!("ascii-emoji.{}", self.extension())
         });
     }
     fn back(&mut self) {
@@ -346,12 +370,16 @@ impl Menu {
             Esc | Char('q') => return Ok(true),
             Char('f') if self.page != Page::Export => self.page = Page::Fullscreen,
             Char('e') if self.page != Page::Export => self.open_export(),
+            #[cfg(windows)]
+            Char('b') if self.page == Page::Export => windows::browse(self)?,
             Char('s') if self.page == Page::Export => self.save()?,
             Enter => match self.row() {
                 row if row.is_text() => self.edit = Some(String::new()),
                 Preview => self.page = Page::Fullscreen,
                 Export => self.open_export(),
                 Back => self.back(),
+                #[cfg(windows)]
+                Browse => windows::browse(self)?,
                 Save => self.save()?,
                 Reset => {
                     self.reset();
@@ -385,34 +413,8 @@ impl Drop for PasteGuard {
     }
 }
 
-// ReadConsoleInput can split surrogate pairs into alternating key-down and
-// key-up records on Windows. Rust's stdin uses ReadConsoleW and returns UTF-8.
 #[cfg(windows)]
-fn edit_windows(menu: &mut Menu) -> Result<bool> {
-    use std::io::Read;
-    let mut bytes = [0; 4096];
-    let n = io::stdin().read(&mut bytes)?;
-    if n == 0 {
-        return Ok(true);
-    }
-    for c in std::str::from_utf8(&bytes[..n])?.chars() {
-        let key = match c {
-            '\x03' => KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL),
-            '\x15' => KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
-            '\r' | '\n' => KeyCode::Enter.into(),
-            '\x08' | '\x7f' => KeyCode::Backspace.into(),
-            '\x1b' => KeyCode::Esc.into(),
-            _ => KeyCode::Char(c).into(),
-        };
-        if menu.dispatch(key) {
-            return Ok(true);
-        }
-        if menu.edit.is_none() {
-            break;
-        }
-    }
-    Ok(false)
-}
+mod windows;
 
 pub fn interactive() -> Result<()> {
     let mut menu = Menu::new()?;
@@ -440,7 +442,7 @@ pub fn interactive() -> Result<()> {
         }
         #[cfg(windows)]
         if menu.edit.is_some() {
-            if edit_windows(&mut menu)? {
+            if windows::edit(&mut menu)? {
                 break;
             }
             size = terminal::size()?;

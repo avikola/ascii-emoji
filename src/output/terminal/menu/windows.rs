@@ -1,0 +1,85 @@
+use super::*;
+use anyhow::Context;
+use crossterm_winapi::{Console, Handle, InputRecord};
+use windows_sys::Win32::UI::Controls::Dialogs::*;
+
+// Read key-down records directly so Esc is never buffered by the console line
+// editor. A key-up can arrive between the two UTF-16 units of a pasted emoji.
+pub(super) fn edit(menu: &mut Menu) -> Result<bool> {
+    let console = Console::from(Handle::current_in_handle()?);
+    let mut high = None;
+    loop {
+        let record = match console.read_single_input_event()? {
+            InputRecord::KeyEvent(k) if k.key_down => k,
+            InputRecord::WindowBufferSizeEvent(_) if high.is_none() => return Ok(false),
+            _ => continue,
+        };
+        let key = match (record.virtual_key_code, record.u_char) {
+            (0x1b, _) | (_, 27) => KeyCode::Esc.into(),
+            (13, _) | (_, 13) => KeyCode::Enter.into(),
+            (8, _) | (_, 8) => KeyCode::Backspace.into(),
+            (_, 3) => KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL),
+            (_, 21) => KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
+            (_, 0) => continue,
+            (_, u @ 0xd800..=0xdbff) => {
+                high = Some(u);
+                continue;
+            }
+            (_, u) => {
+                let Some(Ok(c)) = char::decode_utf16(high.into_iter().chain([u])).next() else {
+                    high = None;
+                    continue;
+                };
+                KeyCode::Char(c).into()
+            }
+        };
+        return Ok(menu.dispatch(key));
+    }
+}
+
+pub(super) fn browse(menu: &mut Menu) -> Result<()> {
+    let mut buffer = vec![0u16; 32768];
+    let path = menu.export_path()?;
+    let name = path
+        .to_str()
+        .context("Invalid path")?
+        .encode_utf16()
+        .collect::<Vec<_>>();
+    ensure!(name.len() < buffer.len(), "Path too long");
+    buffer[..name.len()].copy_from_slice(&name);
+    let ext = menu.extension();
+    let filter = format!("{ext} (*.{ext})\0*.{ext}\0\0")
+        .encode_utf16()
+        .collect::<Vec<_>>();
+    let suffix = format!("{ext}\0").encode_utf16().collect::<Vec<_>>();
+    let mut dialog = OPENFILENAMEW {
+        lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
+        lpstrFile: buffer.as_mut_ptr(),
+        nMaxFile: buffer.len() as u32,
+        lpstrFilter: filter.as_ptr(),
+        lpstrDefExt: suffix.as_ptr(),
+        Flags: OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_NOREADONLYRETURN,
+        ..Default::default()
+    };
+    // SAFETY: The dialog is synchronous. The zero-terminated strings and writable
+    // buffer stay live throughout the call and nMaxFile counts UTF-16 units.
+    if unsafe { GetSaveFileNameW(&mut dialog) } == 0 {
+        // SAFETY: Reads the error code from the preceding dialog on this thread.
+        let error = unsafe { CommDlgExtendedError() };
+        ensure!(error == 0, "Cannot open Save As (Windows error {error})");
+        return Ok(());
+    }
+    let end = buffer
+        .iter()
+        .position(|&c| c == 0)
+        .context("Invalid path")?;
+    let path = String::from_utf16(&buffer[..end])?;
+    ensure!(
+        Path::new(&path)
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(ext)),
+        "Choose a .{ext} file"
+    );
+    menu.filename = path;
+    Ok(())
+}
