@@ -20,7 +20,7 @@ enum Theme {
 #[command(
     version,
     after_help = "Run without arguments in a terminal to open the interactive preview.",
-    about = "Spin one or more emoji in monochrome ASCII. Press q to quit."
+    about = "Spin one or more emoji in ASCII. Press q to quit."
 )]
 struct Args {
     /// One or more emoji, together or space-separated
@@ -53,6 +53,9 @@ struct Args {
     /// Number of distinct printable symbols available to the renderer
     #[arg(long="variation", visible_aliases = ["symbols","shades"], value_enum, default_value = "11")]
     symbols: renderer::Shading,
+    /// Colour each character with the emoji beneath it
+    #[arg(long)]
+    color: bool,
     /// Single emoji default to 3d, sequences to 2d
     #[arg(long,value_parser=["2d","3d"])]
     mode: Option<String>,
@@ -82,6 +85,8 @@ fn main() -> Result<()> {
         shading: a.symbols,
         density: a.density.unwrap_or(Density::High),
         flat: a.mode.as_deref().map_or(meshes.len() > 1, |m| m == "2d"),
+        // Colour codes only reach a terminal. Pipes and files stay plain text.
+        color: a.color && (a.export.is_some() || io::stdout().is_terminal()),
     };
     let columns = a.width.unwrap_or(80);
     let width = usize::from(columns);
@@ -105,9 +110,9 @@ fn main() -> Result<()> {
     } else if a.still || !io::stdout().is_terminal() || !io::stdin().is_terminal() {
         use std::io::Write;
         let mut out = io::stdout().lock();
-        for line in renderer::sequence(&meshes, 0., width, width.div_ceil(2), style).lines() {
-            writeln!(out, "{}", line.trim_end())?;
-        }
+        let frame = renderer::sequence(&meshes, 0., width, width.div_ceil(2), style);
+        terminal::queue_frame(&mut out, &frame, None)?;
+        out.flush()?;
     } else {
         terminal::play(&meshes, columns, a.fps, a.speed, style)?;
     }

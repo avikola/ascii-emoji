@@ -15,11 +15,7 @@ fn main() -> Result<()> {
         .map(|s| prepare(s, 0.38))
         .collect::<Result<Vec<_>>>()?;
     let cols = (WIDTH + GAP) * tiles.len() - GAP;
-    let mut start = Frame {
-        width: cols,
-        height: HEIGHT,
-        cells: vec![b' '; cols * HEIGHT],
-    };
+    let mut start = Frame::blank(cols, HEIGHT);
     for (index, mesh) in tiles.iter().enumerate() {
         let tile = render(mesh, 0., WIDTH, HEIGHT);
         for (row, line) in tile.cells.chunks(WIDTH).enumerate() {

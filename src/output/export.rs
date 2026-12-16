@@ -31,6 +31,7 @@ pub(super) fn pixels(frame: &Frame, paint: Paint) -> Vec<u8> {
         if byte == b' ' {
             continue;
         }
+        let [r, g, b] = frame.colors.as_ref().map_or([ink; 3], |c| c[i]);
         let x = (i % frame.width) * cell + pad;
         let y = (i / frame.width) * cell * 2 + pad * 2;
         let glyph = BASIC_FONTS.get(byte as char).expect("ASCII glyph");
@@ -41,7 +42,7 @@ pub(super) fn pixels(frame: &Frame, paint: Paint) -> Vec<u8> {
                 }
                 for row in [2 * j, 2 * j + 1] {
                     let p = 4 * ((y + row) * stride + x + k);
-                    rgba[p..p + 4].copy_from_slice(&[ink, ink, ink, 255]);
+                    rgba[p..p + 4].copy_from_slice(&[r, g, b, 255]);
                 }
             }
         }

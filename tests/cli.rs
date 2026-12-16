@@ -8,7 +8,11 @@ fn cli() -> Command {
 fn pipes_are_plain_ascii() {
     for emoji in ["🔥", "💀", "💯", "😭", "👀", "👩🏾‍💻", "🇨🇦", "🍕", "😂", "🪐"]
     {
-        let out = cli().args([emoji, "--width", "45"]).output().unwrap();
+        // Requesting colour must not put escape codes into a pipe.
+        let out = cli()
+            .args([emoji, "--width", "45", "--color"])
+            .output()
+            .unwrap();
         assert!(out.status.success(), "{emoji}");
         let text = String::from_utf8(out.stdout).unwrap();
         assert!(text.is_ascii() && !text.contains('\x1b'));
@@ -236,4 +240,51 @@ fn mp4_preserves_sequence_timing_and_existing_files() {
     assert_eq!(track.duration().as_millis(), 1875);
     assert!(!export().status.success());
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
+}
+
+#[test]
+fn colour_follows_the_artwork_and_survives_export() {
+    use ascii_emoji::{
+        prepare,
+        renderer::{Style, styled},
+    };
+    let fire = prepare("🔥", 0.45).unwrap();
+    let mono = styled(&fire, 0., 44, 22, Style::default());
+    assert!(mono.colors.is_none());
+    let style = Style {
+        color: true,
+        ..Style::default()
+    };
+    let frame = styled(&fire, 0., 44, 22, style);
+    assert_eq!(
+        frame.cells, mono.cells,
+        "colour leaves the characters alone"
+    );
+    let colors = frame.colors.as_ref().unwrap();
+    // Twemoji's flame is orange outside and yellow inside, with no blue.
+    let lit: Vec<_> = frame
+        .cells
+        .iter()
+        .zip(colors)
+        .filter(|(c, _)| **c != b' ')
+        .map(|(_, &c)| c)
+        .collect();
+    assert!(lit.iter().all(|&[r, g, b]| r > 200 && g > 100 && b < 120));
+    assert!(lit.iter().any(|&[_, g, _]| g < 160) && lit.iter().any(|&[_, g, _]| g > 190));
+
+    let path = std::env::temp_dir().join(format!("ascii-emoji-color-{}.mp4", std::process::id()));
+    let out = cli()
+        .args([
+            "🔥", "--color", "--width", "20", "--fps", "4", "--speed", "4", "--export",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(std::fs::read(&path).unwrap().len() > 1000);
+    std::fs::remove_file(path).unwrap();
 }
