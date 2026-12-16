@@ -56,6 +56,7 @@ impl Menu {
         let (name, value) = match row {
             Emoji => ("Emoji", self.emoji.clone()),
             Rotation => ("Rotation", if self.flat { "2D" } else { "3D" }.into()),
+            Colors => ("Color", if self.color { "Emoji" } else { "Mono" }.into()),
             Coverage => ("Density", format!("{:?}", self.density)),
             Symbols => ("Variation", self.symbols.to_string()),
             Contrast => ("Contrast", self.style().contrast.to_string()),
@@ -68,6 +69,11 @@ impl Menu {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
+            ),
+            // Emoji colour fixes the text, leaving only the MP4 background.
+            Ink if self.color => (
+                "Background",
+                if self.black { "White" } else { "Black" }.into(),
             ),
             Ink => ("Text", if self.black { "Black" } else { "White" }.into()),
             Format => ("Format", self.format.label().into()),
@@ -82,7 +88,7 @@ impl Menu {
         };
         if row.is_text() {
             let tail = row == File;
-            let width = if tail { 6 } else { 10 };
+            let width = if tail { 6 } else { 11 };
             let space = limit.saturating_sub(width);
             let visible = clip(&value, space, tail);
             if visible == value {
@@ -95,7 +101,7 @@ impl Menu {
                 format!("{name:<width$}{short}...")
             };
         }
-        format!("{name:<10}< {value} >")
+        format!("{name:<11}< {value} >")
     }
     fn hint(&self) -> &'static str {
         if self.edit.is_some() {
@@ -111,6 +117,10 @@ impl Menu {
         match self.row() {
             Emoji => "Enter to type or paste emoji",
             File => "Enter to change filename or folder",
+            Ink if self.color && self.format == ExportFormat::Webp => {
+                "WebP stays transparent. Background applies to MP4"
+            }
+            Ink if self.color => "Solid background behind colored text",
             Ink if self.format == ExportFormat::Mp4 && self.black => "Black text on white",
             Ink if self.format == ExportFormat::Mp4 => "White text on black",
             Ink if self.black => "Black letters for a light background",
@@ -120,6 +130,8 @@ impl Menu {
             #[cfg(windows)]
             Browse => "Choose a file and folder in Windows",
             Rotation => "2D flat   3D raised",
+            Colors if self.color => "Characters take the emoji's colors",
+            Colors => "Single-color characters",
             Coverage => "Fewer or more characters at the same size",
             Symbols => "Number of different ASCII characters",
             Contrast => "Higher values emphasize light and dark",
@@ -199,16 +211,11 @@ pub(super) fn draw(m: &Menu, (cols, rows): (u16, u16), dirty: bool) -> io::Resul
                 SetBackgroundColor(background)
             )?;
         }
-        for (y, line) in frame.lines().enumerate() {
-            queue!(
-                buf,
-                MoveTo(
-                    (area_w - frame_w) / 2,
-                    banner + (area_h - frame_h) / 2 + y as u16
-                ),
-                Print(line)
-            )?;
-        }
+        super::super::queue_frame(
+            &mut buf,
+            &frame,
+            Some(((area_w - frame_w) / 2, banner + (area_h - frame_h) / 2)),
+        )?;
         if m.page == Page::Export {
             queue!(buf, crossterm::style::ResetColor)?;
         }

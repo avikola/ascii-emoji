@@ -1,6 +1,7 @@
 //! Shared implementation for the ascii-emoji CLI, examples, tests and benchmarks.
 //! The CLI is the supported interface. Rust modules may change without notice.
 
+pub mod color;
 pub mod emoji;
 pub mod geometry;
 pub mod output;
@@ -17,12 +18,34 @@ pub struct Vertex {
     pub pos: glam::Vec3,
     pub normal: glam::Vec3,
     pub albedo: f32,
+    /// Position in the source artwork, in texel units of [`Mesh::texture`].
+    pub uv: glam::Vec2,
+}
+
+/// The source artwork kept for colour lookups: Oklab colour and alpha weight.
+#[derive(Clone, Default, Debug)]
+pub struct Texture {
+    pub stride: usize,
+    pub texels: Vec<glam::Vec4>,
+}
+
+impl Texture {
+    /// Nearest texel, or a transparent one outside the artwork.
+    pub fn sample(&self, uv: glam::Vec2) -> glam::Vec4 {
+        let (x, y) = (uv.x.round(), uv.y.round());
+        if x < 0. || y < 0. || x as usize >= self.stride {
+            return glam::Vec4::ZERO;
+        }
+        let i = y as usize * self.stride + x as usize;
+        self.texels.get(i).copied().unwrap_or(glam::Vec4::ZERO)
+    }
 }
 
 #[derive(Default, Debug)]
 pub struct Mesh {
     pub vertices: Vec<Vertex>,
     pub triangles: Vec<[u32; 3]>,
+    pub texture: Texture,
 }
 
 #[derive(Debug, Clone)]
@@ -30,9 +53,21 @@ pub struct Frame {
     pub width: usize,
     pub height: usize,
     pub cells: Vec<u8>,
+    /// One sRGB colour per cell when the frame was rendered in emoji colour.
+    pub colors: Option<Vec<[u8; 3]>>,
 }
 
 impl Frame {
+    /// An empty frame with no colour.
+    pub fn blank(width: usize, height: usize) -> Self {
+        Self {
+            width,
+            height,
+            cells: vec![b' '; width * height],
+            colors: None,
+        }
+    }
+
     pub fn lines(&self) -> impl Iterator<Item = &str> {
         self.cells
             .chunks(self.width.max(1))

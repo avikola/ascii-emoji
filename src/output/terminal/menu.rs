@@ -37,6 +37,7 @@ const RATES: [u16; 7] = [4, 8, 12, 15, 24, 30, 60];
 enum Row {
     Emoji,
     Rotation,
+    Colors,
     Coverage,
     Symbols,
     Contrast,
@@ -64,7 +65,7 @@ impl Row {
     }
 }
 const MAIN: &[Row] = &[
-    Emoji, Rotation, Coverage, Symbols, Contrast, Speed, Fps, Preview, Export, Reset, Quit,
+    Emoji, Rotation, Colors, Coverage, Symbols, Contrast, Speed, Fps, Preview, Export, Reset, Quit,
 ];
 const SAVE: &[Row] = &[
     File,
@@ -87,6 +88,7 @@ struct Menu {
     emoji: String,
     meshes: Vec<Mesh>,
     flat: bool,
+    color: bool,
     density: Density,
     symbols: Shading,
     contrast_quarters: u8,
@@ -113,6 +115,7 @@ impl Menu {
             flat: meshes.len() > 1,
             emoji,
             meshes,
+            color: false,
             density: Density::Medium,
             symbols: Shading::Textured,
             contrast_quarters: 8,
@@ -154,6 +157,7 @@ impl Menu {
             shading: self.symbols,
             density: self.density,
             contrast: self.contrast_quarters as f32 / 4.,
+            color: self.color,
         }
     }
 
@@ -173,6 +177,7 @@ impl Menu {
     fn adjust(&mut self, delta: isize) {
         match self.row() {
             Rotation => self.flat = !self.flat,
+            Colors => self.color = !self.color,
             Coverage => self.density = cycle(Density::value_variants(), self.density, delta),
             Symbols => self.symbols = cycle(Shading::value_variants(), self.symbols, delta),
             Contrast => {

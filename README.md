@@ -68,7 +68,7 @@ Run `cargo run --release --locked` or launch the built executable without argume
 | Key | Action |
 | --- | --- |
 | ↑ / ↓ | Select a row |
-| ← / → | Change format or text color |
+| ← / → | Change format, text color or MP4 background |
 | Enter on **File** | Edit the filename or path |
 | B | Open Save As (Windows) |
 | S | Save WebP or MP4 without overwriting existing files |
@@ -84,16 +84,19 @@ Run `cargo run --release --locked` or launch the built executable without argume
 
 ## Examples
 
-| Flat spin | Rounded relief | Continuous sequence |
-| :---: | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/flat-dark.webp"><img src="assets/previews/flat-light.webp" width="200" alt="A flat flame turns edge-on and disappears"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/relief-dark.webp"><img src="assets/previews/relief-light.webp" width="200" alt="The same flame stays visible from the side in 3D"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/cycle-dark.webp"><img src="assets/previews/cycle-light.webp" width="200" alt="A crescent moon, star and sun swap places at each half-turn"></picture> |
-| `--mode 2d` | `--mode 3d` | `'🌙⭐☀️'` |
+| Flat spin | Rounded relief | Continuous sequence | Emoji color |
+| :---: | :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/flat-dark.webp"><img src="assets/previews/flat-light.webp" width="180" alt="A flat flame turns edge-on and disappears"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/relief-dark.webp"><img src="assets/previews/relief-light.webp" width="180" alt="The same flame stays visible from the side in 3D"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/previews/cycle-dark.webp"><img src="assets/previews/cycle-light.webp" width="180" alt="A crescent moon, star and sun swap places at each half-turn"></picture> | <img src="assets/previews/color.webp" width="180" alt="The flame turns in 3D with orange and yellow characters"> |
+| `--mode 2d` | `--mode 3d` | `'🌙⭐☀️'` | `--color` |
 
 ```sh
 ascii-emoji '🔥' --mode 2d --width 32 --fps 20 --speed 1.25
 ascii-emoji '🔥' --mode 3d --width 32 --fps 20 --speed 1.25
 ascii-emoji '🌙⭐☀️' --width 32 --fps 20 --speed 1.25
+ascii-emoji '🔥' --color --width 32 --fps 20 --speed 1.25
 ```
+
+`--color` gives each character the average color of the emoji beneath it. The characters themselves still show light and shade.
 
 A single emoji defaults to **3D**. A sequence defaults to **2D** and switches to the next emoji at each half-turn, when the image is edge-on. Use `--mode 3d` on a sequence to make the depth taper away just before each swap.
 
@@ -148,7 +151,7 @@ ascii-emoji '🌙⭐☀️' --theme dark --export sky-dark.webp
 ascii-emoji '🌙⭐☀️' --theme light --export sky-light.webp
 ```
 
-For video, use a `.mp4` filename. The built-in H.264 encoder needs no additional software. The video plays one cycle with white text on black by default. Use `--theme light` for black text on white.
+For video, use a `.mp4` filename. The built-in H.264 encoder needs no additional software. The video plays one cycle with white text on black by default. Use `--theme light` for black text on white. With `--color`, the theme picks a black or white background.
 
 ```sh
 ascii-emoji '🔥💀💯😭👀' --width 44 --density medium --variation 25 --export spin.mp4
@@ -163,12 +166,13 @@ ascii-emoji '🔥💀💯😭👀' --width 44 --density medium --variation 25 --
 | `-w`, `--width` | 80 | 12–240 columns, independent of density |
 | `--variation` | 11 | 3, 5, 11 or 25 characters. Also accepts `--symbols` and `--shades` |
 | `--contrast` | 1 | 0.25–3 |
+| `--color` | off | Color characters from the emoji. Also accepts `--colour`. Piped output stays plain text |
 | `--depth` | 0.45 | 3D relief depth, 0.05–1 |
 | `--speed` | 1 | 0.25–4×. At 1× a full turn takes 5 seconds |
 | `--fps` | 24 | 4–60 frames per second |
 | `--static` | off | Print the first face and exit. Incompatible with `--export` |
 | `-e`, `--export` | off | Write a new `.webp` loop or `.mp4` video |
-| `--theme` | dark | Export white characters for `dark` or black for `light` |
+| `--theme` | dark | Export white characters for `dark` or black for `light`. With `--color`, sets the MP4 background |
 | `--spacing` | 0 | CLI-only glyph padding, 0–3 pixels per side. Increases image dimensions |
 
 ## How it works
@@ -178,7 +182,7 @@ ascii-emoji '🔥💀💯😭👀' --width 44 --density medium --variation 25 --
 1. **Read the shape.** The renderer looks up a Twemoji SVG and samples it on a 96 × 96 grid.
 2. **Build the surface.** Distance from the silhouette controls the rounded edges. Color differences add small changes in height. The back mirrors the front, so lettering reverses halfway through a single spin.
 3. **Draw the visible triangles.** A depth buffer keeps the nearest surface. 3D mode adds diffuse light and highlights. Flat mode removes depth and uses the original tones.
-4. **Choose the characters.** Each cell averages eight samples. A dot leaves more background visible than a hash, so one ink color can produce many shades.
+4. **Choose the characters.** Each cell averages eight samples. A dot leaves more background visible than a hash, so one ink color can produce many shades. With color on, each character also takes the average color of the artwork under it.
 
 [Read the rendering notes](docs/rendering.md) for the geometry, lighting equations and animation timing.
 
@@ -200,4 +204,4 @@ Found a rendering problem? [Open an issue](https://github.com/avikola/ascii-emoj
 
 ## Credits
 
-The Rust code is [MIT licensed](LICENSE). [Twemoji v17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3/assets/svg) by Twitter and contributors is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The previews adapt that artwork into monochrome ASCII and use the same artwork license. See [full credits and catalog instructions](THIRD_PARTY_LICENSES.md).
+The Rust code is [MIT licensed](LICENSE). [Twemoji v17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3/assets/svg) by Twitter and contributors is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The previews adapt that artwork into ASCII and use the same artwork license. See [full credits and catalog instructions](THIRD_PARTY_LICENSES.md).

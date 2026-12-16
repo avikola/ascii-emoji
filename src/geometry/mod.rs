@@ -1,6 +1,7 @@
 //! Inflate an alpha mask into a closed relief. Only the covered pixels carry colour.
-use crate::{Mesh, Raster, Vertex};
+use crate::{Mesh, Raster, Texture, Vertex, color};
 use glam::Vec3;
+use glam::{Vec2, Vec4};
 use std::{collections::HashMap, f32::consts::SQRT_2};
 
 /// Raster-space distance to the nearest transparent pixel, in two chamfer passes.
@@ -60,6 +61,26 @@ fn channels(raster: &Raster) -> Option<(Vec<u8>, Vec<f32>)> {
     Some((alpha, tone))
 }
 
+fn uv(i: usize, stride: usize) -> Vec2 {
+    Vec2::new((i % stride) as f32, (i / stride) as f32)
+}
+
+/// Keep the artwork in Oklab, padded like the alpha mask so vertex and texel
+/// indices agree. Converting once here keeps per-frame lookups cheap.
+fn texture(raster: &Raster) -> Texture {
+    let n = raster.size;
+    let stride = n + 2;
+    let mut texels = vec![Vec4::ZERO; stride * stride];
+    for (i, &[r, g, b, a]) in raster.pixels.iter().enumerate() {
+        if a == 0 {
+            continue;
+        }
+        texels[(i / n + 1) * stride + i % n + 1] =
+            color::oklab([r, g, b]).extend(f32::from(a) / 255.);
+    }
+    Texture { stride, texels }
+}
+
 /// Build a mirrored relief facing +Z, with the longest visible side spanning two
 /// world units. Depth controls the maximum height on each side of the equator.
 pub fn build(raster: &Raster, depth: f32) -> Mesh {
@@ -68,7 +89,10 @@ pub fn build(raster: &Raster, depth: f32) -> Mesh {
     };
     let stride = raster.size + 2;
     let d = distances(&alpha, stride);
-    let mut mesh = Mesh::default();
+    let mut mesh = Mesh {
+        texture: texture(raster),
+        ..Mesh::default()
+    };
     let mut indices = vec![[0; 2]; alpha.len()];
     let mut min = Vec3::splat(f32::INFINITY);
     let mut max = Vec3::splat(f32::NEG_INFINITY);
@@ -87,6 +111,7 @@ pub fn build(raster: &Raster, depth: f32) -> Mesh {
                 pos,
                 normal: Vec3::ZERO,
                 albedo: tone[i],
+                uv: uv(i, stride),
             });
         }
     }
@@ -149,10 +174,13 @@ fn stitch(
                                 / (alpha[inside] - alpha[outside]) as f32;
                             let pos = point(inside).lerp(point(outside), t.clamp(0.05, 0.95));
                             let id = mesh.vertices.len() as u32;
+                            // Rim colour comes from the covered side of the contour.
+                            let source = mesh.vertices[indices[inside][0] as usize];
                             mesh.vertices.push(Vertex {
                                 pos,
                                 normal: Vec3::ZERO,
-                                albedo: mesh.vertices[indices[inside][0] as usize].albedo,
+                                albedo: source.albedo,
+                                uv: source.uv,
                             });
                             id
                         });
