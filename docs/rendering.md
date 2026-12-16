@@ -42,12 +42,22 @@ The default palette has 11 marks, from a dot to a capital M. The 25-symbol palet
 
 The [shared rasterizer](../src/output/export.rs) doubles each bitmap row to form an 8 × 16 cell. A spacing value of 1 expands the cell to 10 × 20 without stretching the mark itself.
 
+## Color
+
+The mesh keeps the 96 × 96 artwork, converted once to [Oklab](https://bottosson.github.io/posts/oklab/), and each vertex records where it came from. In color mode the rasterizer also interpolates that position, so every sample looks up the exact texel beneath it. A cell's color is the opacity-weighted mean of its covered samples in Oklab, where red and yellow average to orange rather than brown. Lighting changes only the character, never the color. Monochrome rendering skips the lookup entirely.
+
+The terminal receives 24-bit color when `COLORTERM` advertises it and on Windows, and the nearest xterm 256-color entry otherwise. A color code is sent only when the color changes.
+
 ## Timing a sequence
 
 A single emoji makes one full turn in five seconds at normal speed. A sequence uses half-turns and starts with its first face toward the viewer. At 1× speed the first swap happens after 1.25 seconds, then every 2.5 seconds. The last half of the first face wraps around to the beginning.
 
 In a 3D sequence the renderer eases the depth to zero over the last 30° before a swap. The next face regains its depth over the following 30°. This lets the image disappear at the seam without varying the angular speed.
 
-[Back to the README](../README.md)
+## Export
 
 [WebP](../src/output/webp.rs) loops with transparency. [MP4](../src/output/video.rs) encodes one silent H.264 cycle with a solid background opposite the text color. Both use the same frame timing.
+
+MP4 stores color at half resolution. Each 2 × 2 block takes its color from the glyph pixels alone, so one-pixel strokes keep their saturation instead of mixing with the background. The sequence parameter set declares limited-range BT.709 so players convert colors consistently.
+
+[Back to the README](../README.md)
