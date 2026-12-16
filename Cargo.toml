@@ -42,4 +42,4 @@ version = "0.14"
 
 [target.'cfg(windows)'.dependencies]
 crossterm_winapi = "0.9.1"
-windows-sys = { version = "0.61", features = ["Win32_UI_Controls_Dialogs"] }
+windows-sys = { version = "0.101", features = ["Win32_UI_Controls_Dialogs"] }
