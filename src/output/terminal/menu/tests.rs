@@ -30,12 +30,12 @@ fn edit_sequence_without_losing_a_valid_preview() -> Result<()> {
 #[test]
 fn settings_and_fullscreen_share_the_preview() -> Result<()> {
     let mut m = Menu::new()?;
-    for _ in 0..6 {
+    for _ in 0..7 {
         press(&mut m, Down)?;
         press(&mut m, Right)?;
     }
     let a = m.animation();
-    assert!(a.style.flat);
+    assert!(a.style.flat && a.style.color);
     assert_eq!(a.cols, 44);
     assert!(matches!(a.style.shading, Shading::Three));
     assert_eq!((a.style.contrast, a.speed, a.fps), (2.25, 1.25, 30));

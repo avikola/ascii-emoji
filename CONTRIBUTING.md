@@ -31,7 +31,7 @@ cargo run --release --locked --example pipeline
 ```
 
 - [profile](examples/profile.rs) draws the five rotating tiles at the top.
-- [gallery](examples/gallery.rs) renders the 2D, 3D and sequence animations plus the four stills in both themes.
+- [gallery](examples/gallery.rs) renders the 2D, 3D, sequence and color animations plus the four stills in both themes.
 - [pipeline](examples/pipeline.rs) renders the four stages of the flame illustration.
 
 For catalog updates, see [the import instructions and artwork license](THIRD_PARTY_LICENSES.md). For performance changes, run `cargo bench --bench pipeline` before and after on the same machine and include the grid size and build environment in the pull request.

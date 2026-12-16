@@ -231,6 +231,7 @@ mod tests {
             width: cols,
             height: rows,
             cells: vec![fill; cols * rows],
+            colors: None,
         }
     }
 

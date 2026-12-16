@@ -1,8 +1,8 @@
 //! Orthographic software rasterizer. Geometry and lights are independent of the
 //! source artwork, so the same mesh can be reused for an entire animation.
 
-use crate::{Frame, Mesh};
-use glam::{Mat3, Vec2, Vec3};
+use crate::{Frame, Mesh, Texture, color};
+use glam::{Mat3, Vec2, Vec3, Vec4};
 
 #[derive(Clone, Copy, Debug, PartialEq, clap::ValueEnum)]
 pub enum Density {
@@ -81,6 +81,8 @@ pub struct Style {
     pub density: Density,
     pub flat: bool,
     pub contrast: f32,
+    /// Colour each character with the artwork beneath it.
+    pub color: bool,
 }
 impl Default for Style {
     fn default() -> Self {
@@ -89,6 +91,7 @@ impl Default for Style {
             density: Density::High,
             flat: false,
             contrast: 1.,
+            color: false,
         }
     }
 }
@@ -109,6 +112,7 @@ struct Projected {
     xy: Vec2,
     depth: f32,
     intensity: f32,
+    uv: Vec2,
 }
 
 #[derive(Clone, Copy)]
@@ -122,6 +126,21 @@ impl Sample {
         depth: f32::NEG_INFINITY,
         intensity: 0.0,
     };
+    fn covered(&self) -> bool {
+        self.depth > f32::NEG_INFINITY
+    }
+}
+
+/// Blend the artwork under one cell's covered samples, weighted by opacity.
+fn blend(texels: &[Vec4]) -> [u8; 3] {
+    let (sum, weight) = texels.iter().fold((Vec3::ZERO, 0.), |(sum, weight), t| {
+        (sum + t.truncate() * t.w, weight + t.w)
+    });
+    if weight > 0. {
+        color::srgb(sum / weight)
+    } else {
+        [0; 3]
+    }
 }
 
 /// Render a Y-axis rotation in radians, looking towards the origin from +Z.
@@ -137,11 +156,7 @@ pub fn styled(mesh: &Mesh, angle: f32, width: usize, height: usize, style: Style
 /// face points at the viewer. The half-open interval avoids a repeated seam.
 pub fn sequence(meshes: &[Mesh], angle: f32, width: usize, height: usize, style: Style) -> Frame {
     if meshes.is_empty() {
-        return Frame {
-            width,
-            height,
-            cells: vec![b' '; width * height],
-        };
+        return Frame::blank(width, height);
     }
     if meshes.len() == 1 {
         return styled(&meshes[0], angle, width, height, style);
@@ -152,11 +167,7 @@ pub fn sequence(meshes: &[Mesh], angle: f32, width: usize, height: usize, style:
     let local = (phase - center) * std::f32::consts::PI;
     let cosine = local.cos().abs();
     if cosine < 1e-5 {
-        return Frame {
-            width,
-            height,
-            cells: vec![b' '; width * height],
-        };
+        return Frame::blank(width, height);
     }
     // Keep full thickness for most of the turn, then smoothly taper the rim.
     let t = (cosine / 0.5).min(1.);
@@ -177,11 +188,7 @@ fn project(
     style: Style,
     depth: f32,
 ) -> Frame {
-    let mut frame = Frame {
-        width,
-        height,
-        cells: vec![b' '; width * height],
-    };
+    let mut frame = Frame::blank(width, height);
     if frame.cells.is_empty() || mesh.triangles.is_empty() {
         return frame;
     }
@@ -219,13 +226,34 @@ fn project(
                 xy: origin + Vec2::new(pos.x, -pos.y) * scale,
                 depth: pos.z,
                 intensity: style.tone(if style.flat { v.albedo } else { intensity }),
+                uv: v.uv,
             }
         })
         .collect();
 
     let mut samples = vec![Sample::EMPTY; stride * rows];
+    // Artwork positions are only kept, and interpolated, in colour mode.
+    let mut uvs = if style.color {
+        vec![Vec2::ZERO; samples.len()]
+    } else {
+        Vec::new()
+    };
     for tri in &mesh.triangles {
-        rasterize(tri.map(|i| vertices[i as usize]), &mut samples, stride);
+        let tri = tri.map(|i| vertices[i as usize]);
+        if style.color {
+            rasterize::<true>(tri, &mut samples, &mut uvs, stride);
+        } else {
+            rasterize::<false>(tri, &mut samples, &mut uvs, stride);
+        }
+    }
+    if style.color {
+        frame.colors = Some(colors(
+            &samples,
+            &uvs,
+            &mesh.texture,
+            (width, height),
+            stride,
+        ));
     }
     for (y, row) in frame.cells.chunks_exact_mut(width).enumerate() {
         for (x, cell) in row.iter_mut().enumerate() {
@@ -246,7 +274,38 @@ fn project(
     frame
 }
 
-fn rasterize([a, b, c]: [Projected; 3], buffer: &mut [Sample], stride: usize) {
+fn colors(
+    samples: &[Sample],
+    uvs: &[Vec2],
+    texture: &Texture,
+    (width, height): (usize, usize),
+    stride: usize,
+) -> Vec<[u8; 3]> {
+    let mut texels = Vec::with_capacity(SX * SY);
+    let mut colors = Vec::with_capacity(width * height);
+    for y in 0..height {
+        for x in 0..width {
+            texels.clear();
+            for dy in 0..SY {
+                let start = (y * SY + dy) * stride + x * SX;
+                texels.extend(
+                    (start..start + SX)
+                        .filter(|&i| samples[i].covered())
+                        .map(|i| texture.sample(uvs[i])),
+                );
+            }
+            colors.push(blend(&texels));
+        }
+    }
+    colors
+}
+
+fn rasterize<const COLOR: bool>(
+    [a, b, c]: [Projected; 3],
+    buffer: &mut [Sample],
+    uvs: &mut [Vec2],
+    stride: usize,
+) {
     let ab = b.xy - a.xy;
     let ac = c.xy - a.xy;
     let area = ab.perp_dot(ac);
@@ -274,10 +333,14 @@ fn rasterize([a, b, c]: [Projected; 3], buffer: &mut [Sample], stride: usize) {
                 continue;
             }
             let depth = u * a.depth + v * b.depth + w * c.depth;
-            let sample = &mut buffer[y * stride + x];
+            let index = y * stride + x;
+            let sample = &mut buffer[index];
             if depth > sample.depth {
                 sample.depth = depth;
                 sample.intensity = u * a.intensity + v * b.intensity + w * c.intensity;
+                if COLOR {
+                    uvs[index] = u * a.uv + v * b.uv + w * c.uv;
+                }
             }
         }
     }
@@ -296,9 +359,11 @@ mod tests {
                     pos: Vec3::new(x, y, z),
                     normal: Vec3::Z,
                     albedo,
+                    uv: Vec2::ZERO,
                 })
                 .to_vec(),
             triangles: vec![[0, 1, 2], [0, 2, 3]],
+            texture: Texture::default(),
         }
     }
 

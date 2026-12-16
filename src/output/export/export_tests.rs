@@ -256,3 +256,22 @@ fn concurrent_exports_race_without_clobber_or_leaked_temps() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn glyphs_take_their_cell_colour() {
+    let frame = crate::Frame {
+        width: 2,
+        height: 1,
+        cells: b"#M".to_vec(),
+        colors: Some(vec![[255, 0, 0], [0, 0, 255]]),
+    };
+    let rgba = super::pixels(&frame, test_paint());
+    let lit: std::collections::BTreeSet<_> = rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[3] != 0)
+        .copied()
+        .collect();
+    assert_eq!(lit, [[0, 0, 255, 255], [255, 0, 0, 255]].into());
+}

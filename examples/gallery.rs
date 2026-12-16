@@ -35,6 +35,20 @@ fn main() -> Result<()> {
             webp::strip(&mut out, 32, 16, paint, frames)?;
             fs::write(dir.join(format!("{name}-{theme}.webp")), out.into_inner())?;
         }
+        if theme == "dark" {
+            // Color ignores the ink, and the transparent loop suits both themes.
+            let style = Style {
+                color: true,
+                ..Style::default()
+            };
+            let frames = (0..80).map(|i| {
+                let angle = std::f32::consts::PI * i as f32 / 40.;
+                (0, renderer::sequence(&fire, angle, 32, 16, style), 50)
+            });
+            let mut out = Cursor::new(Vec::new());
+            webp::strip(&mut out, 32, 16, paint, frames)?;
+            fs::write(dir.join("color.webp"), out.into_inner())?;
+        }
         for (name, w, shading, contrast) in [
             ("sparse", 44, Shading::Full, 1.),
             ("base", 44, Shading::Full, 1.),
@@ -50,6 +64,7 @@ fn main() -> Result<()> {
                 shading,
                 contrast,
                 flat: false,
+                color: false,
             };
             let frame = renderer::styled(&fire[0], 0., w, w / 2, style);
             let mut out = Cursor::new(Vec::new());
