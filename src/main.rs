@@ -53,8 +53,8 @@ struct Args {
     /// Number of distinct printable symbols available to the renderer
     #[arg(long="variation", visible_aliases = ["symbols","shades"], value_enum, default_value = "11")]
     symbols: renderer::Shading,
-    /// Colour each character with the emoji beneath it
-    #[arg(long)]
+    /// Color each character with the emoji beneath it
+    #[arg(long, visible_alias = "colour")]
     color: bool,
     /// Single emoji default to 3d, sequences to 2d
     #[arg(long,value_parser=["2d","3d"])]

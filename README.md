@@ -166,7 +166,7 @@ ascii-emoji '🔥💀💯😭👀' --width 44 --density medium --variation 25 --
 | `-w`, `--width` | 80 | 12–240 columns, independent of density |
 | `--variation` | 11 | 3, 5, 11 or 25 characters. Also accepts `--symbols` and `--shades` |
 | `--contrast` | 1 | 0.25–3 |
-| `--color` | off | Color characters from the emoji. Piped output stays plain text |
+| `--color` | off | Color characters from the emoji. Also accepts `--colour`. Piped output stays plain text |
 | `--depth` | 0.45 | 3D relief depth, 0.05–1 |
 | `--speed` | 1 | 0.25–4×. At 1× a full turn takes 5 seconds |
 | `--fps` | 24 | 4–60 frames per second |

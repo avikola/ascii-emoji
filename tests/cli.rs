@@ -287,4 +287,6 @@ fn colour_follows_the_artwork_and_survives_export() {
     );
     assert!(std::fs::read(&path).unwrap().len() > 1000);
     std::fs::remove_file(path).unwrap();
+    let out = cli().args(["🔥", "--colour", "--static"]).output().unwrap();
+    assert!(out.status.success(), "the British spelling is accepted");
 }
