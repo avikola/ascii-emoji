@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/avikola/ascii-emoji/compare/v0.1.0...v0.2.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** add interactive previews and built-in MP4 export ([#12](https://github.com/avikola/ascii-emoji/issues/12)) ([0aba6ea](https://github.com/avikola/ascii-emoji/commit/0aba6eaa3bbd5251e0474847ea973c53f399194d))
+* **cli:** color characters with the emoji beneath them ([#14](https://github.com/avikola/ascii-emoji/issues/14)) ([9b8239c](https://github.com/avikola/ascii-emoji/commit/9b8239c67578cc4e84eb71a96956c07eb91137d4))
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

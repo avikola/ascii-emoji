@@ -20,13 +20,13 @@
 
 ### Download and run
 
-Choose your system to download [v0.1.0](https://github.com/avikola/ascii-emoji/releases/tag/v0.1.0). Each download includes 4,009 Twemoji designs and runs offline without Rust.
+Choose your system to download [v0.2.0](https://github.com/avikola/ascii-emoji/releases/tag/v0.2.0). Each download includes 4,009 Twemoji designs and runs offline without Rust.
 
 | Download | Command to run |
 |---|---|
-| [Windows x64 (ZIP)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-x86_64-pc-windows-msvc.zip) | `.\ascii-emoji.exe '🔥'` |
-| [macOS Apple Silicon (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-aarch64-apple-darwin.tar.gz) | `./ascii-emoji '🔥'` |
-| [Linux x64 with glibc (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.1.0/ascii-emoji-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) | `./ascii-emoji '🔥'` |
+| [Windows x64 (ZIP)](https://github.com/avikola/ascii-emoji/releases/download/v0.2.0/ascii-emoji-v0.2.0-x86_64-pc-windows-msvc.zip) | `.\ascii-emoji.exe '🔥'` |
+| [macOS Apple Silicon (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.2.0/ascii-emoji-v0.2.0-aarch64-apple-darwin.tar.gz) | `./ascii-emoji '🔥'` |
+| [Linux x64 with glibc (tar.gz)](https://github.com/avikola/ascii-emoji/releases/download/v0.2.0/ascii-emoji-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) | `./ascii-emoji '🔥'` |
 
 Extract the archive and run the command from that folder. [Release checksums](https://github.com/avikola/ascii-emoji/releases/latest)
 
