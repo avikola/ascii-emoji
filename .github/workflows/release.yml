@@ -39,7 +39,7 @@ jobs:
           parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$MERGE" --jq '.parents[0].sha')
           behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$parent...$HEAD_SHA" --jq '.behind_by')
           test "$behind" = 0 || { echo "::error::Stale release PR. Review intervening changes before publishing."; exit 1; }
-      - uses: googleapis/release-please-action@v5.0.3
+      - uses: googleapis/release-please-action@v5.0.4
         id: release
         with:
           target-branch: main
