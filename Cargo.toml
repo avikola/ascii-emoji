@@ -28,7 +28,7 @@ flate2 = "1"
 tempfile = { version = "3", default-features = false }
 
 [dependencies.rusty_h264-encoder]
-version = "0.17.4"
+version = "1.0.0"
 default-features = false
 features = ["std", "global-alloc"]
 
