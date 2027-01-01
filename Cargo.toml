@@ -33,7 +33,7 @@ default-features = false
 features = ["std", "global-alloc"]
 
 [dependencies.rusty_h264-common]
-version = "0.17.4"
+version = "1.0.0"
 default-features = false
 features = ["std", "global-alloc"]
 
